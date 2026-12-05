@@ -28,7 +28,7 @@ class Task:
 
 TASKS = {
     "news.triage": Task("fast", "news", json=True, fallback=False),
-    "news.score": Task("standard", "news", effort="low", json=True, fallback=False, model="cc/claude-sonnet-5-5"),
+    "news.score": Task("standard", "news", effort="low", json=True, fallback=False, model="antigravity/gemini-3-flash"),
     "news.filing": Task("standard", "news", json=True, fallback=False),
     "news.brief": Task("standard", "news", fallback=False),
     "research.analyst_score": Task("deep", "research"),
