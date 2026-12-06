@@ -56,7 +56,7 @@ services:
       start_period: 40s
     networks:
       - default
-      - routineos_default
+      - ai-gateway
     logging:
       driver: json-file
       options:
@@ -76,7 +76,7 @@ services:
     environment: *backend-env
     networks:
       - default
-      - routineos_default
+      - ai-gateway
     logging:
       driver: json-file
       options:
@@ -98,7 +98,7 @@ services:
     environment: *backend-env
     networks:
       - default
-      - routineos_default
+      - ai-gateway
     logging:
       driver: json-file
       options:
@@ -134,5 +134,5 @@ volumes:
 
 networks:
   default:
-  routineos_default:
+  ai-gateway:
     external: true
