@@ -1,7 +1,5 @@
 import React, { Suspense, lazy, useEffect, useRef } from 'react';
 import { Routes, Route, Link, Navigate, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom';
-const Strategies = lazy(() => import('./pages/Strategies'));
-const OptionChain = lazy(() => import('./pages/OptionChain'));
 const Handbook = lazy(() => import('./pages/Handbook'));
 const Backlog = lazy(() => import('./pages/Backlog'));
 const LabRuns = lazy(() => import('./pages/LabRuns'));
@@ -18,7 +16,6 @@ const SNotifications = lazy(() => import('./components/settings/Notifications'))
 const SGoal = lazy(() => import('./components/settings/Goal'));
 const SModels = lazy(() => import('./components/settings/AiModel'));
 const SAutopilot = lazy(() => import('./components/settings/AutopilotSheet'));
-const SEngine = lazy(() => import('./components/paper/EngineSettings'));
 const SLab = lazy(() => import('./components/settings/Lab'));
 // The five tabs: their chunks are fetched once the first screen is idle, so a tab switch never waits on one.
 const TAB_PAGES = [() => import('./pages/Home'), () => import('./pages/Money'), () => import('./pages/Ideas'),
@@ -77,7 +74,7 @@ const StockMoved = () => {
 };
 
 const LAB = {
-  strategies: <Strategies />, options: <OptionChain />, runs: <LabRuns />,
+  runs: <LabRuns />,
   forward: <LabForward />, news: <NewsAccuracy />, handbook: <Handbook />, backlog: <Backlog />, beta: <LabBeta />,
 };
 
@@ -164,7 +161,7 @@ const App = () => {
       <Route path="/settings/notifications" element={gated(<SettingsPage title="Notifications"><SNotifications /></SettingsPage>)} />
       <Route path="/settings/goal" element={gated(<SettingsPage title="Goal"><SGoal /></SettingsPage>)} />
       <Route path="/settings/ai" element={gated(<SettingsPage title="AI model"><SModels isAdmin={user?.role === 'admin'} /></SettingsPage>)} />
-      <Route path="/settings/autopilot" element={gated(<RequireAdmin><SettingsPage title="Autopilot"><SAutopilot /><SEngine /></SettingsPage></RequireAdmin>)} />
+      <Route path="/settings/autopilot" element={gated(<RequireAdmin><SettingsPage title="Autopilot"><SAutopilot /></SettingsPage></RequireAdmin>)} />
       <Route path="/settings/lab" element={gated(<RequireAdmin><SettingsPage title="Lab"><SLab /></SettingsPage></RequireAdmin>)} />
       <Route path="/profile" element={gated(<Profile />)} />
       {/* Lab: frozen and experimental features, admin only, inside Settings */}

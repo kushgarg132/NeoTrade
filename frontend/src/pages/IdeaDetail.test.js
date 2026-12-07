@@ -28,9 +28,8 @@ test('figures carry a paper line and the jargon is glossed', () => {
   assert.match(src, /t-score/);
 });
 
-test('confidence is one line; the second-tap BuyBar and gates are untouched', () => {
-  assert.match(src, /Confidence <b>/);
-  assert.match(src, /<BuyBar idea=\{idea\} id=\{key\} onDone=\{done\}/);
+test('only Picks ideas load; an unknown id is not found', () => {
+  assert.match(src, /kind === 'p' \? find\(key\)/);
   assert.match(src, /Empty title="Idea not found"/);
 });
 
@@ -43,6 +42,6 @@ test('the lead names the grade in words beside its tile and shows the expected m
 });
 
 test('Fold uses the 20px radius', () => {
-  const fold = src.slice(at(/const Fold =/), at(/const StrategyRecord/));
+  const fold = src.slice(at(/const Fold =/), at(/const find =/));
   assert.match(fold, /rounded-\[20px\]/);
 });

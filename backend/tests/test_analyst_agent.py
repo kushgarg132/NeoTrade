@@ -168,9 +168,3 @@ async def test_four_day_old_brief_is_not_served_as_current():
     assert (await backdrop(r))["brief"] == "Fresh."
 
 
-def test_failed_score_leaves_suggestion_score_unchanged():
-    from types import SimpleNamespace
-    from backend.suggestions.thesis import _rescored
-
-    report = SimpleNamespace(sentiment_score=0.0, sentiment={"scored": False})
-    assert _rescored({"rule": 0.6, "ai": 0.5, "final": 0.5}, report, {"side": "BUY"}) is None

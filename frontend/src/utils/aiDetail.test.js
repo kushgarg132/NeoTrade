@@ -12,7 +12,6 @@ test('strategyRow finds by name, null when absent', () => {
 test('strategyStatus: parked wins, then paused, then the badge', () => {
   const badge = { tone: 'success' };
   assert.equal(strategyStatus({ row: { parked: true }, badge, paused: ['x'], name: 'x' }).label, 'Parked');
-  assert.equal(strategyStatus({ row: {}, badge, paused: ['x'], name: 'x' }).label, 'Paused');
   assert.equal(strategyStatus({ row: {}, badge, paused: ['x'], name: 'y' }).label, 'Proven');
   assert.equal(strategyStatus({ row: null, badge: null, paused: [] }).label, 'Unproven');
 });

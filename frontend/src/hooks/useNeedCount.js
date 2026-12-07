@@ -1,16 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import api, { endpoints } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
-import { useReconnect, useTopic } from './useStream';
-import { ideaFromSuggestion, ideaFromPick, needCount } from '../utils/ideas';
+import { useReconnect } from './useStream';
+import { ideaFromPick, needCount } from '../utils/ideas';
 
-/** Pending ideas: your suggestions, plus the served Picks (`shown`), both admin-only (a Picks failure never hides the
- *  suggestions). Returns { items, hiddenReason, hiddenCount } (picks the server kept back: top 3 per grade). */
+/** Pending ideas: the served Picks (`shown`), admin-only. Returns { items, hiddenReason, hiddenCount } (picks the
+ *  server kept back: top 3 per grade). */
 export const fetchIdeas = async (isAdmin) => {
-  // Engine ideas are admin-only (the API 403s anyone else), so a non-admin never asks.
-  const sug = isAdmin
-    ? await api.get(endpoints.suggestions.list({ status: 'PENDING' })).then((r) => r.data.map(ideaFromSuggestion))
-    : [];
   let hiddenReason = '';
   let hiddenCount = 0;
   let record = null;
@@ -22,7 +18,7 @@ export const fetchIdeas = async (isAdmin) => {
       return (r.data.shown || []).map((p) => ideaFromPick(p, r.data.setups.find((s) => s.setup === p.setup), r.data.grade_text));
     }).catch(() => [])
     : [];
-  return { items: [...sug, ...picks], hiddenReason, hiddenCount, record };
+  return { items: picks, hiddenReason, hiddenCount, record };
 };
 
 /**
@@ -48,7 +44,6 @@ export const useNeedCount = () => {
   }, [user, isAdmin]);
   useEffect(() => { load(); }, [load]);
   useReconnect(load);
-  useTopic(user ? 'suggestions' : null, load);
   const s = user ? state : null; // signing out drops the last account's numbers
   return {
     actions: s?.actions || [], ideas: s?.ideas || [], count: s ? needCount(s.actions, s.ideas) : null,

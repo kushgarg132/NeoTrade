@@ -9,7 +9,7 @@ import logging
 from datetime import datetime, time
 from typing import Optional
 
-from backend.strategies.longterm.analyst_verdict import MATERIALITY_THRESHOLD
+from backend.datalayer.news import MATERIALITY_THRESHOLD
 
 logger = logging.getLogger(__name__)
 

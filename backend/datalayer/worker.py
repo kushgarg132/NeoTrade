@@ -57,7 +57,6 @@ def _loops() -> list[Loop]:
         Loop("regime", 60, market.regime),
         Loop("brief", 60, market.brief),
         Loop("news_react", 60, reactor.react),
-        Loop("news_scan", 120, reactor.scan),
         Loop("news_exits", 60, reactor.shadow_exits),
         Loop("news_outcomes", 5 * 60, outcomes.loop),
         Loop("news_accuracy", 3600, accuracy.loop),  # builds once per 7 days

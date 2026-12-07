@@ -141,9 +141,8 @@ async def _state(db, user_id: str, prefs: dict, venue: str, now: datetime, redis
         {"user_id": user_id, "status": {"$in": ["FILLED", "SENT"]}, "side": "BUY", "source": "news",
          "at": {"$gte": day_start}})
     regime = await regime_now(redis)
-    from backend.learning.adapt import load_rules
-
-    paused = frozenset((await load_rules(db, user_id)).paused)
+    # Strategies the retired nightly learning paused (learning_state), unchanged since 2026-10-07.
+    paused = frozenset((await db["learning_state"].find_one({"user_id": user_id}) or {}).get("paused") or [])
     latest = db["strategy_backtests"].aggregate([
         {"$sort": {"run_at": -1, "_id": -1}}, {"$group": {"_id": "$strategy_name", "passed": {"$first": "$passed"}}}])
     backtested = frozenset([row["_id"] async for row in latest if row["passed"]])

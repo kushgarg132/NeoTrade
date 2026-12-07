@@ -1,5 +1,5 @@
 /** Every real route path, and the old paths that redirect to them in one hop. */
-export const LAB_PAGES = ['strategies', 'options', 'runs', 'forward', 'news', 'handbook', 'backlog', 'beta'];
+export const LAB_PAGES = ['runs', 'forward', 'news', 'handbook', 'backlog', 'beta'];
 
 export const ROUTES = [
   '/', '/money', '/ideas', '/ideas/history', '/ideas/:id', '/ai', '/ai/activity', '/market', '/stock/:symbol',
@@ -13,7 +13,7 @@ export const PUBLIC_ROUTES = ['/', '/market', '/stock/:symbol', '/market/index/:
 /** The Lab is admin only (RequireAdmin in App.jsx). */
 export const ADMIN_ROUTES = ['/settings/autopilot', '/settings/lab', ...LAB_PAGES.map((p) => `/settings/lab/${p}`)];
 
-const LAB = '/settings/lab/strategies';
+const LAB = '/settings/lab';
 const LIMITS = '/settings/autopilot';
 
 /** [from, to]: the query string is kept by `Moved`. A `to` is always a real route. */
@@ -23,13 +23,15 @@ export const MOVED = [
   ['/portfolio/watchlist', '/market?tab=watchlist'], ['/journal', '/money?tab=journal'], ['/picks', '/ideas'],
   ['/ai/book', '/ai?tab=positions'],
   ['/lab', LAB], ['/lab/limits', LIMITS], ['/settings/profile', '/profile'],
-  ...['options', 'runs', 'forward', 'handbook', 'backlog'].map((p) => [`/lab/${p}`, `/settings/lab/${p}`]),
+  ...['runs', 'forward', 'handbook', 'backlog'].map((p) => [`/lab/${p}`, `/settings/lab/${p}`]),
+  // The strategy engine and option chain were deleted on 2026-12-07.
+  ['/lab/options', LAB], ['/settings/lab/strategies', LAB], ['/settings/lab/options', LAB],
   ['/mine', '/money'], ['/mine/holdings', '/money?tab=holdings'], ['/mine/tax', '/money?tab=tax'],
   ['/mine/journal', '/money?tab=journal'], ['/mine/trades', '/money?tab=journal'],
   ['/mine/habits', '/money?tab=journal&jtab=habits'], ['/mine/ideas', '/money'],
   ['/research', '/'], ['/scanner', '/'], ['/research/scanner', '/'],
   ['/research/news', '/market?tab=news'], ['/research/watchlist', '/market?tab=watchlist'], ['/watchlist', '/market?tab=watchlist'],
-  ['/research/picks', '/ideas'], ['/research/options', '/settings/lab/options'], ['/options', '/settings/lab/options'],
+  ['/research/picks', '/ideas'], ['/research/options', LAB], ['/options', LAB],
   ['/import', '/money?tab=holdings'], ['/system', '/settings/lab/handbook'], ['/system/future', '/settings/lab/backlog'],
   ['/ai/strategies', LAB], ['/ai/settings', LIMITS], ['/ai/autopilot', LIMITS], ['/ai/limits', LIMITS],
   ['/ai/decisions', '/money'],

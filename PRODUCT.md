@@ -14,16 +14,15 @@ Phase 19, 2026-10-14; spec `docs/superpowers/specs/2026-10-14-two-accounts-reset
   (hold / add / trim / sell), alerts on exit levels, journals the trades, and enforces the loss
   limits the trader set. It never trades this account on its own: every order here is the
   trader's two-tap decision.
-- **AI** — a second broker account the app runs (role `ai`): the strategy engine, the
-  long-term scan, news and the autopilot. It trades **on paper until a strategy earns live
-  money** (a passing backtest plus a passing paper record), then on capped capital.
-- **The link:** an idea reaches the trader's account only from a strategy proven on the AI
-  account (`risk/paper_gate.py::for_mine`). The two accounts compete, AI against the trader,
+- **AI** — a second broker account the app runs (role `ai`): a fenced autopilot trading the
+  weekly rotation, plus paper books (factor portfolio, Picks) that build a forward record.
+- **The link:** none in the trade path. The two accounts compete, AI against the trader,
   net of charges, on Today.
 
-Why: the strategies do not yet pass their gates, so handing their raw output to the trader
-would be handing over losses. The AI account is where an idea earns trust; the trader's own
-account gets the daily review and only the ideas that earned it.
+Why: the strategy engine never showed an edge after charges and was deleted on 2026-12-07
+(`docs/audits/2026-12-07-reliability-audit.md`). Handing its output to the trader would have
+been handing over losses. The trader's own account gets the daily review, the journal and the
+guardrails.
 
 ## The mechanism nobody else has
 
@@ -91,7 +90,7 @@ bullish Scanner and paper approvals are gone.
 | Practice → Strategies `/practice/strategies` | Review | Whether any strategy is good enough for real money: per strategy its status, paper record and what it still needs (a passing backtest plus 20 trading days, 30 trades, net profit, profit factor 1.3, drawdown within 5%), tap for what it is for; then the track record net of charges against NIFTY (`?book=` Intraday / Long term / All), every paper trade, and what the engine learned. Strategies the weekly AI builder drafted and tested show with a Built badge, its thesis and year / last-90-day results; the rejected ones fold under Tried and rejected. **New strategy** composes your own from the same blocks (live preview, then Test it); **Mine** lists yours (Testing / Active / Rejected / Retired, verdict, year and last-90-day lines, Retire and Re-test), private to you, with limits of 3 a day, one testing at a time and 5 active per horizon. A **Horizon** choice (Intraday / Swing) starts the form: a swing strategy buys on daily-bar signals and holds up to a chosen number of days (long only), and must also beat buy-and-hold of the same stocks to go active; rows carry an Intraday / Swing chip. `/practice/library` redirects |
 | Practice → Setup `/practice/setup` | Operate | The engine's sizing (account size, max exposure, per-trade cap, read-only; edited on AI → Autopilot) and each strategy's paper/live switch with what it still needs to go live (a passing backtest plus a paper record: 20 trading days, 30 trades, net profit after charges, profit factor 1.3, drawdown within 5% of account). Shows the daily loss limit read-only |
 | Portfolio → Watchlist `/portfolio/watchlist` | Operate | Tracked symbols at a glance |
-| Research → Scanner (gone) | Operate | On-demand **bullish scan** results (not the engine's long-term scan, which feeds AI → Decisions) |
+| Research → Scanner (gone) | Operate | On-demand **bullish scan** results (the engine's long-term scan is gone too, 2026-12-07) |
 | Lab → Options `/lab/options` (admin) | Operate | Live NIFTY 50 / BANK NIFTY chain from the user's Upstox session: every strike's call and put premium, open interest and its change, IV, spot and put/call ratio. Read-only; also reached from those two index cards |
 | Lab → Runs `/lab/runs` (admin) | Review | Every simulator run the Research Lab recorded (kind, name, window, code version, CAGR, Sharpe, max drawdown), newest first; tick two to compare their metrics side by side |
 | Portfolio → Overview `/portfolio` | Review | The depth behind Today. Headline: value, today's move, total gain, **XIRR** and NIFTY's XIRR on the same cash flows (from `mine_daily`, replayed from the journal's trades). A value curve (1M / 6M / 1Y / All) against net invested and NIFTY, **Needs you** (one ranked list: verdict changes, target/stop levels, ideas from proven strategies, rebalance buys, results dates; dismiss or snooze 7 days; "You're clear." when empty), waiting cards, what drove the gain, and the mix |

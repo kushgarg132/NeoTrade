@@ -21,7 +21,7 @@ test('Notifications renders TelegramLink and writes news_alerts', () => {
 });
 
 test('Notifications has a toggle per alert kind (on = not muted) and the impact threshold', () => {
-  for (const k of ['exit', 'money', 'news_breaking', 'action', 'ideas', 'stale_ideas', 'news', 'learning', 'review', 'autopilot_refused']) {
+  for (const k of ['exit', 'money', 'news_breaking', 'action', 'news', 'learning', 'review', 'autopilot_refused']) {
     assert.match(notif, new RegExp(`\\['${k}', '`), `no row for ${k}`);
   }
   assert.match(notif, /on=\{!mute\[kind\]\}/);

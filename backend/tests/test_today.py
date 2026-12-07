@@ -93,33 +93,15 @@ def test_login_needed_for_a_role_whose_broker_is_logged_out(monkeypatch):
     assert body["accounts"]["mine"]["state"] == "ACTIVE"
 
 
-def test_ideas_are_mine_actions_and_cards_stay_in_needs_you(monkeypatch):
+def test_cards_stay_in_needs_you(monkeypatch):
     client, db = _client(monkeypatch, role="admin")
-    _seed(db, suggestions=[
-        {"id": "late", "user_id": "alice", "symbol": "TCS", "side": "BUY", "status": "PENDING", "mode": "LONGTERM",
-         "quantity": 1, "expires_at": NOW + timedelta(days=3), "created_at": NOW},
-        {"id": "soon", "user_id": "alice", "symbol": "SJVN", "side": "BUY", "status": "PENDING", "mode": "LONGTERM",
-         "quantity": 1, "expires_at": NOW + timedelta(days=1), "created_at": NOW},
-    ], chat_actions=[{"id": "c1", "user_id": "alice", "status": "PROPOSED", "summary": "Sell 10 INFY",
+    _seed(db, chat_actions=[{"id": "c1", "user_id": "alice", "status": "PROPOSED", "summary": "Sell 10 INFY",
                       "expires_at": NOW + timedelta(minutes=10), "created_at": NOW}])
     body = client.get("/api/v1/today").json()
     items = body["needs_you"]
-    assert {a["action"]["suggestion_id"] for a in body["mine_actions"] if a["kind"] == "idea"} == {"late", "soon"}
+    assert not [a for a in body["mine_actions"] if a["kind"] == "idea"]
     assert not [n for n in items if n["kind"] == "proposal"]
     assert any(n["kind"] == "card" and "Sell 10 INFY" in n["title"] for n in items)
-
-
-def test_needs_you_lists_long_term_proposals_only(monkeypatch):
-    """Decisions shows long-term proposals only; Today must not count others."""
-    client, db = _client(monkeypatch, role="admin")
-    _seed(db, suggestions=[
-        {"id": "lt", "user_id": "alice", "symbol": "TCS", "side": "BUY", "status": "PENDING", "mode": "LONGTERM",
-         "quantity": 1, "expires_at": NOW + timedelta(days=1), "created_at": NOW},
-        {"id": "id", "user_id": "alice", "symbol": "SJVN", "side": "BUY", "status": "PENDING", "mode": "INTRADAY",
-         "quantity": 1, "expires_at": NOW + timedelta(days=1), "created_at": NOW},
-    ])
-    ideas = [a["title"] for a in client.get("/api/v1/today").json()["mine_actions"] if a["kind"] == "idea"]
-    assert len(ideas) == 1 and "TCS" in ideas[0]
 
 
 def test_you_vs_the_ai_counts_the_whole_ai_book_not_only_pick_trades(monkeypatch):
@@ -158,7 +140,7 @@ def test_autopilot_summary_counts_open_positions_against_capital(monkeypatch):
     summary = client.get("/api/v1/today").json()["autopilot"]
     # capital is the book (account_size), not the exposure cap: the AI tile read ₹10 lakh off max_exposure
     assert summary == {"enabled": True, "live": False, "capital": 25000.0, "exposure_cap": 15000.0, "deployed": 4500.0,
-                       "lab": False, "paused": []}
+                       "lab": False}
 
 
 def test_you_vs_picks_is_admin_only(monkeypatch):
@@ -227,22 +209,6 @@ def test_engine_ideas_are_hidden_from_non_admins(monkeypatch):
     assert client.get("/api/v1/today").json()["mine_actions"] == []
 
 
-def test_proposals_carry_their_terms_and_the_full_count(monkeypatch):
-    """Today shows the top few of Mine's list; an idea says how sure the engine
-    is and which suggestion to approve, and the totals say how many wait."""
-    client, db = _client(monkeypatch, role="admin")
-    _seed(db, suggestions=[
-        {"id": f"p{i}", "user_id": "alice", "symbol": f"S{i}", "side": "BUY", "status": "PENDING", "mode": "LONGTERM",
-         "quantity": 2, "entry_ref": 100.0, "notional": 200.0, "score": {"final": 0.61},
-         "expires_at": NOW + timedelta(days=1), "created_at": NOW} for i in range(7)])
-    body = client.get("/api/v1/today").json()
-    ideas = body["mine_actions"]
-    assert len(ideas) == 3 and body["mine_actions_total"] == 7 and body["proposals_total"] == 7
-    assert ideas[0]["symbol"].startswith("S") and ideas[0]["title"] == f"BUY 2 {ideas[0]['symbol']}"
-    assert ideas[0]["action"] == {"type": "idea", "suggestion_id": ideas[0]["id"].split(":")[2]}
-    assert "conviction 0.61" in ideas[0]["detail"]
-
-
 def test_attention_counts_what_needs_the_user_but_not_practice_proposals(monkeypatch):
     client, db = _client(monkeypatch, states={"upstox": "ACTIVE"})
     _seed(db, user_prefs=[{"user_id": "alice", "broker_roles": {"kite": "ai", "upstox": "mine"}}],
@@ -255,7 +221,7 @@ def test_attention_counts_what_needs_the_user_but_not_practice_proposals(monkeyp
     # The shell's status strip: the same accounts, kill switch and live-armed facts /today carries.
     assert body["accounts"]["ai"]["state"] != "ACTIVE" and body["accounts"]["mine"]["state"] == "ACTIVE"
     assert body["kill_switch"] == {"tripped": False, "reason": None}
-    assert body["live_armed"] == {"autopilot": False, "strategies": []}
+    assert body["live_armed"] == {"autopilot": False}
 
 
 def test_the_autopilots_own_loss_trip_shows_on_today_and_the_strip(monkeypatch):

@@ -12,12 +12,11 @@ A trading workstation for Indian equities, built on top of the trader's own brok
 - **Your account.** NeoTrade reads your holdings every day and tells you where you stand,
   what moved and why. It journals every trade, tracks tax lots, and enforces the loss limits
   you set. It never trades this account on its own: every order is your two-tap decision.
-- **The AI account.** A second account the app runs itself: a rule strategy engine, a
-  long-term scan, news and an autopilot. It trades **on paper until a strategy earns real
-  money** (a passing backtest plus a passing paper record), then on capped capital.
+- **The AI account.** A second account the app runs itself: a fenced autopilot that trades a
+  weekly momentum rotation, plus paper books (a factor portfolio and Picks) that build a forward
+  record. The old strategy engine was deleted on 2026-12-07: no strategy showed an edge after charges.
 
-An idea reaches your account only from a strategy that proved itself on the AI account. The
-two accounts compete, net of charges, on the Today screen.
+The two accounts compete, net of charges, on the Today screen.
 
 The defining constraint: **the AI's share of any trade's conviction is capped at 30%, and it
 cannot rescue a trade the rules did not already support.** The cap is enforced in a frozen

@@ -266,61 +266,7 @@ def test_deleting_broker_credentials_disconnects_only_the_caller(db):
     ).json()["configured"] is True
 
 
-def test_live_strategies_defaults_to_empty(client):
-    resp = client.get("/api/v1/settings/preferences")
-    assert resp.status_code == 200
-    assert resp.json()["live_strategies"] == []
-
-
-def test_live_strategies_can_be_updated(client):
-    resp = client.put(
-        "/api/v1/settings/preferences", json={"live_strategies": ["volume_surge"]},
-    )
-    assert resp.status_code == 200
-    assert resp.json()["live_strategies"] == ["volume_surge"]
-
-
 # --- strategy names, for the Settings live/paper toggles --------------------
-
-def test_list_strategies_returns_plain_name_list(client, db, monkeypatch):
-    monkeypatch.setattr(settings_router, "db", type("_Db", (), {"db": db})())
-    resp = client.get("/api/v1/settings/strategies")
-    assert resp.status_code == 200
-    names = resp.json()
-    assert isinstance(names, list)
-    assert "volume_surge" in names
-
-
-def test_strategy_promotion_lists_what_each_strategy_still_needs(client, db, monkeypatch):
-    monkeypatch.setattr(settings_router, "db", type("_Db", (), {"db": db})())
-    resp = client.get("/api/v1/settings/strategies/promotion")
-    assert resp.status_code == 200
-    rows = {r["name"]: r for r in resp.json()}
-    row = rows["volume_surge"]
-    assert row["backtest_passed"] is False and row["eligible"] is False
-    assert {c["rule"] for c in row["paper"]["checks"]} == {
-        "days", "trades", "net", "profit_factor", "max_drawdown_pct",
-    }
-
-
-def test_strategy_promotion_includes_the_last_backtest_and_the_options_strategy(client, db, monkeypatch):
-    import asyncio
-    from datetime import datetime, timezone
-
-    from backend.core.models import BacktestResult
-    from backend.risk.backtest_gate import BacktestGateStore
-
-    monkeypatch.setattr(settings_router, "db", type("_Db", (), {"db": db})())
-    asyncio.run(BacktestGateStore(db).record("orb_breakout", BacktestResult(
-        symbol="X", start_date=datetime(2026, 7, 1, tzinfo=timezone.utc),
-        end_date=datetime(2026, 8, 28, tzinfo=timezone.utc), total_trades=198, win_rate=0.42,
-        profit_factor=0.64, total_pnl=-1.0, max_drawdown=0.25, sharpe_ratio=-4.2, trades=[],
-    )))
-    rows = {r["name"]: r for r in client.get("/api/v1/settings/strategies/promotion").json()}
-    assert rows["orb_breakout"]["backtest"]["days"] == 58
-    assert rows["orb_breakout"]["backtest"]["trades"] == 198
-    assert rows["orb_options"]["backtest"] is None
-
 
 def test_portfolio_verdicts_default_to_admin_and_only_an_admin_changes_them(db):
     admin = _client(db, user=_user("boss", role="admin"))

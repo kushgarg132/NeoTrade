@@ -8,7 +8,6 @@ const list = read('../components/ideas/PickList.jsx');
 const pickBar = read('../components/ideas/PickBar.jsx');
 const detail = read('./IdeaDetail.jsx');
 const hold = read('../components/ideas/HoldingActions.jsx');
-const bar = read('../components/ideas/BuyBar.jsx');
 const ideas = read('../utils/ideas.js');
 
 test('one page, two lanes: holdings first, then new picks; no sub-tabs', () => {
@@ -66,11 +65,8 @@ test('holdings lane: one row per stock with the stamp; a tap opens signals, Late
   assert.match(hold, /for your information/);
 });
 
-test('Skip / Buy live on the idea page, keeping the real-money second tap', () => {
-  assert.match(detail, /idea\.kind === 's' && !idea\.decided && <BuyBar idea=\{idea\} id=\{key\} onDone=\{done\} \/>/);
-  assert.match(detail, /idea\.kind === 'p' && <PickBar idea=\{idea\} onDone=\{done\} broken=/);
-  assert.match(bar, /Tap again to send\./);
-  assert.match(bar, /confirm_token: token\.current/);
+test('Skip / Buy live on the idea page', () => {
+  assert.match(detail, /<PickBar idea=\{idea\} onDone=\{done\} broken=/);
 });
 
 test('PickBar: Skip dismisses, Buy opens the order ticket at the pick levels', () => {

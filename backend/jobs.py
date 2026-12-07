@@ -7,8 +7,8 @@ a second instance, or an API that still has RUN_BACKGROUND_JOBS on, is as
 safe as the second uvicorn worker always was. It writes `jobs:heartbeat`,
 which `/health` reports as an age.
 
-Stays in the API: the ws price pump and the ws:events / runs:cancel listener
-(they need the socket hub).
+Stays in the API: the ws price pump and the ws:events listener (they need the
+socket hub).
 
     python -m backend.jobs
 """
@@ -35,10 +35,10 @@ def start_loops(db, redis) -> list[str]:
     from backend.system import data_quality
 
     scheduler.start(db, redis)  # 16:00 daily pass, 09:20 catch-up
-    order_sweeps.start(db)  # stuck approvals and late live fills
+    order_sweeps.start(db)  # late live fills
     guardrail_monitor.start(db, redis)  # the user's limits against their broker
     telegram_bot.start(db, redis)  # inbound polling, not a webhook
-    autorun.start(db, redis)  # daily intraday paper run and the morning pass
+    autorun.start(db, redis)  # session exits, the rotation and the morning pass
     data_quality.start(db, redis)  # Telegram the admin when a live check fails or clears
     return ["scheduler", "order_sweeps", "guardrail_monitor", "telegram_bot", "autorun", "data_quality_watch"]
 
@@ -60,26 +60,13 @@ async def _beat(redis) -> None:
 
 
 async def main() -> None:
-    from backend import broadcast, job_queue
     from backend.app_settings import AppSettingsStore
     from backend.configs.settings import require_jwt_secret
     from backend.database import db
-    from backend.routers.trading import handle_cancel_broadcast
-    from backend.runs import RunStore, keep_alive
 
     require_jwt_secret()
     await db.connect_to_database()
     await AppSettingsStore(db.db).load_into_cache()
-    # Autorun starts runs in this process, so it needs what the API has for its own:
-    # the alive key (so no sweep orphans them), the orphan sweep, and the cancel channel.
-    _tasks = [  # strong refs
-        asyncio.create_task(broadcast.listen_forever(db.redis, {"runs:cancel": handle_cancel_broadcast})),
-        asyncio.create_task(keep_alive(db.redis)),
-        asyncio.create_task(job_queue.work_forever(db.db, db.redis)),  # manual runs the API hands over
-    ]
-    runs = RunStore(db.db)
-    await runs.ensure_indexes()
-    await runs.close_orphaned(db.redis)
     names = start_loops(db.db, db.redis)
     logger.info("jobs: started %s", ", ".join(names))
     await _beat(db.redis)

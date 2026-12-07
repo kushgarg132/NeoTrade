@@ -41,33 +41,11 @@ async def test_read_tools_only_see_the_callers_data():
     outputs = [
         await tools["get_portfolio"].ainvoke({}),
         await tools["get_journal"].ainvoke({"period": "all"}),
-        await tools["get_decisions"].ainvoke({}),
         await tools["get_limits"].ainvoke({}),
         await tools["get_paper"].ainvoke({}),
     ]
     assert any("SJVN" in o for o in outputs)
     assert not any("BOBCO" in o for o in outputs)
-
-
-async def test_get_decisions_lists_ids_terms_and_score():
-    db = AsyncMongoMockClient()["test_db"]
-    await _seed(db)
-    out = await _tools(db, "alice")["get_decisions"].ainvoke({})
-    for expected in ("s-alice", "SJVN", "57.91", "55.01", "60.81", "0.54"):
-        assert expected in out
-
-
-async def test_get_paper_reports_a_running_runs_progress():
-    from backend.runs import RunStore
-
-    db = AsyncMongoMockClient()["test_db"]
-    await _seed(db)
-    runs = RunStore(db)
-    await runs.create("r-alice", "alice", "LONGTERM", ["SJVN"], {"origin": "manual"})
-    await runs.set_progress("r-alice", {"bars": 166, "signals": 2, "orders": 1, "last_symbol": "SJVN"})
-    out = await _tools(db, "alice")["get_paper"].ainvoke({})
-    for expected in ("r-alice", "'bars': 166", "'signals': 2", "started_at"):
-        assert expected in out or expected.replace("'", '"') in out
 
 
 async def test_chat_and_facts_return_the_same_portfolio_and_news():
@@ -102,14 +80,6 @@ async def test_chat_passes_fact_errors_through():
         return {"as_of": "now", "source": "x", "error": "RuntimeError: db down"}
     with patch("backend.chat.tools.market_facts.news", broken):
         assert "db down" in await tools["search_news"].ainvoke({"scope": "MARKET"})
-    with patch("backend.chat.tools.user_facts.strategy_library", broken):
-        assert "db down" in await tools["get_strategy_library"].ainvoke({})
-
-
-async def test_non_admin_get_decisions_is_empty():
-    db = AsyncMongoMockClient()["test_db"]
-    await _seed(db)
-    assert await _tools(db, "bob")["get_decisions"].ainvoke({}) == "[]"
 
 
 async def test_explain_index_refuses_an_untracked_ticker_without_a_model_call(monkeypatch):

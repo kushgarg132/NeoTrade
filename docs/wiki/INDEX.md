@@ -19,9 +19,9 @@ python3 docs/wiki/stale.py --orphans  # also lists code no page covers
 
 | Page | Area |
 |---|---|
-| [trading-engine](trading-engine.md) | Engine (backtest/paper/live), strategies, risk gates, kill switch, autopilot and fence, brokers, options, instruments |
+| [trading-engine](trading-engine.md) | Ledger (paper/live), live orders, autorun, kill switch, autopilot and fence, brokers, instruments |
 | [mine-portfolio-journal](mine-portfolio-journal.md) | The trader's own account: holdings, lots, tax, XIRR curve, Needs you, Today, journal, guardrails, Telegram bot |
-| [picks-and-signals](picks-and-signals.md) | Picks (setups, event study, calibration), factor model, composite score, suggestions, learning, builder |
+| [picks-and-signals](picks-and-signals.md) | Picks (setups, event study, calibration), factor model, composite score, order helpers (paper fill, live order, exits) |
 | [data-ai-jobs](data-ai-jobs.md) | Ingest worker and data layer, LLM tiers and call sites, chat, research, prompts; every background job and its schedule |
 | [platform](platform.md) | Auth, settings and prefs, WebSocket, system pages, every API endpoint, deploy, env var names |
 | [frontend](frontend.md) | Routes, nav, page to endpoint to field map, shared components, session handling, build checks |

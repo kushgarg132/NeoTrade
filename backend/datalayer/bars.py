@@ -115,9 +115,20 @@ def _candle_frame(candles) -> pd.DataFrame:
 
 
 async def _broker_session(db, redis):
-    from backend.risk.gate_backtest import intraday_history
+    """(broker name, adapter) serving daily history from the admin's session, or (None, None):
+    Upstox first (free), else Kite (needs Kite Connect's paid historical data)."""
+    from backend.auth.broker_credentials import get_credential_store
+    from backend.brokers.protocol import BrokerSessionState
+    from backend.brokers.registry import get_broker_adapter
 
-    return await intraday_history(db, redis)
+    admin = await db["users"].find_one({"role": "admin"}, {"id": 1})
+    if admin is None or redis is None:
+        return None, None
+    for name in ("upstox", "kite"):
+        adapter = await get_broker_adapter(name, admin["id"], get_credential_store(), redis)
+        if await adapter.state() == BrokerSessionState.ACTIVE:
+            return name, adapter
+    return None, None
 
 
 async def _broker_download(db, redis, tickers: list[str], period: str) -> dict[str, pd.DataFrame]:

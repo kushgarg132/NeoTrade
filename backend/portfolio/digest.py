@@ -248,7 +248,7 @@ def _action_lines(actions: list[dict]) -> list[str]:
     return [f"Needs you ({len(actions)}):"] + [f"• {escape(a['title'])}" for a in actions[:TOP_ACTIONS]]
 
 
-def premarket_text(p: Optional[dict], overnight: dict[str, dict], ideas: Optional[int], ai: dict,
+def premarket_text(p: Optional[dict], overnight: dict[str, dict], ai: dict,
                    yesterday: Optional[dict] = None, actions: Optional[list[dict]] = None, since: str = "") -> str:
     lines = ["☀️ <b>Before the open</b>"]
     if p:
@@ -260,11 +260,6 @@ def premarket_text(p: Optional[dict], overnight: dict[str, dict], ideas: Optiona
         lines += [f"• {escape(sym)}: {escape(n['title'] or '')}" for sym, n in list(overnight.items())[:5]]
     else:
         lines.append("No material news on your holdings since the close.")
-    if ideas is not None:  # None: not an admin, engine ideas are admin-only
-        if not ideas:
-            lines.append("No ideas for your account: no strategy has earned it yet.")
-        elif "Expiring ideas" not in since:  # the digest's "Since last update" block carries it there
-            lines.append(f"Ideas for your account: {ideas}")
     mode = "off" if not ai.get("enabled") else ("live" if ai.get("live") else "paper")
     lines.append(f"AI account: autopilot {mode}, {_rupees(ai.get('deployed'))} deployed.")
     return "\n".join(lines + ([since] if since else []))
@@ -339,7 +334,6 @@ async def premarket_for(db, user_id: str, now: datetime, claimed: Optional[list]
     from backend.core.market_calendar import previous_trading_day
     from backend.portfolio.service import mine_holdings
     from backend.prefs import PrefsStore
-    from backend.risk.paper_gate import for_mine
 
     local = now.astimezone(IST)
     prefs = await PrefsStore(db).get(user_id)
@@ -348,10 +342,6 @@ async def premarket_for(db, user_id: str, now: datetime, claimed: Optional[list]
     # The previous session's close: on a Monday, Friday's (weekend news counts).
     last_close = datetime.combine(previous_trading_day(local.date()), time(15, 30), tzinfo=IST)
     overnight = await headlines_for(db, held, last_close)
-    from backend.suggestions.notify import is_admin
-
-    ideas = len(await for_mine(db, user_id, await db["suggestions"].find(
-        {"user_id": user_id, "status": "PENDING", "mode": "LONGTERM"}).to_list(length=200))) if await is_admin(db, user_id) else None
     moved = await last_session_move(db, await mine_holdings(db, user_id), local.date())
     acts = await _actions(db, user_id, now)
     ai = await _ai_line(db, user_id, prefs)
@@ -359,7 +349,7 @@ async def premarket_for(db, user_id: str, now: datetime, claimed: Optional[list]
     if claimed is not None:  # last, so a failure above strands no claimed rows
         since, ids = await alerts.drain(db, user_id, now, datetime.combine(local.date(), time(15, 30), tzinfo=IST), "close")
         claimed.extend(ids)
-    return premarket_text(p, overnight, ideas, ai, moved, acts, since)
+    return premarket_text(p, overnight, ai, moved, acts, since)
 
 
 async def postclose_for(db, user_id: str, now: datetime, events: Optional[list[dict]] = None,

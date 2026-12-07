@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { useParams } from 'react-router-dom';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import Layout from '../components/Layout';
@@ -16,7 +16,7 @@ import { AXIS, GRID, SERIES } from '../components/ui/chartTheme';
 import { useForward } from '../components/ForwardBadge';
 import { useAuth } from '../context/AuthContext';
 import useStored from '../hooks/useStored';
-import api, { endpoints } from '../utils/api';
+import { endpoints } from '../utils/api';
 import { badgeFor } from '../utils/forward';
 import { strategyRow, strategyStatus, verdictLine, equityPoints, closedTrades } from '../utils/aiDetail';
 import { aiTradePath } from '../utils/routes';
@@ -28,13 +28,11 @@ import { toneText } from '../components/ui/tone';
 const TOOLTIP_STYLE = { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, fontSize: 13 };
 const BADGE = { Proven: 'proven', Parked: 'neutral', Paused: 'neutral', Unproven: 'unproven' };
 
-/** /ai/strategy/:name: one AI strategy's record, status, backtest and every paper trade. */
+/** /ai/strategy/:name: one AI strategy's record, status and every paper trade. */
 const AiStrategy = () => {
   const name = useParams().name;
   const card = useStored(endpoints.analytics.scorecard('paper'));
-  const today = useStored(endpoints.today);
   const trades = useStored(endpoints.trades({ strategy: name, venue: 'paper', limit: 500 }));
-  const backtest = useStored(endpoints.backtest(name));
   const forward = useForward();
   // Picks are admin-only (routers/picks.py): only an admin's picks:* page asks for the setup's grade.
   const isAdmin = useAuth().user?.role === 'admin';
@@ -43,18 +41,10 @@ const AiStrategy = () => {
   const study = (picks.data?.setups || []).find((s) => s.setup === setup);
 
   const row = strategyRow(card.data, name);
-  const status = strategyStatus({ row, badge: badgeFor(forward, 'engine', name), paused: today.data?.autopilot?.paused, name });
-  const bt = backtest.data;
+  const status = strategyStatus({ row, badge: badgeFor(forward, 'engine', name) });
   const n = forward.find((r) => r.source === 'engine' && r.name === name)?.n;
   const positions = useStored(endpoints.trading.positions('paper'));
-  const [libCard, setLibCard] = useState(null);
-  useEffect(() => {
-    if (!name.startsWith('built:')) return undefined;
-    let live = true;
-    api.get(endpoints.strategyLibrary()).then((r) => live && setLibCard((r.data.strategies || []).find((c) => c.name === name) || null)).catch(() => {});
-    return () => { live = false; };
-  }, [name]);
-  const about = strategyAbout(name, libCard);
+  const about = strategyAbout(name);
   const points = trades.status === 'ok' ? equityPoints(trades.data) : [];
   const openRows = trades.status === 'ok' ? trades.data.filter((t) => t.status === 'OPEN') : [];
   const closed = trades.status === 'ok' ? closedTrades(trades.data) : null;
@@ -120,26 +110,6 @@ const AiStrategy = () => {
               return <HoldingRow key={t.id} position={p} trade={{ id: t.id, strategy: t.strategy, context: t.context }} />;
             })}
           </Card>
-        )}
-
-        {backtest.status === 'error' && <ErrorLine message="Couldn't load the backtest." onRetry={backtest.retry} />}
-        {backtest.status === 'ok' && (
-        <Card title="Backtest">
-            <>
-              <div className="flex items-center gap-2 mb-2">
-                <Badge kind={bt.passed ? 'proven' : 'neutral'}>{bt.passed ? 'Passed' : 'Not passed'}</Badge>
-                {bt.run_at && <span className="text-[13px] text-[var(--text-muted)]">{formatDateTime(bt.run_at)}</span>}
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                {bt.total_trades != null && <Stat label="Trades" value={bt.total_trades} />}
-                {bt.win_rate != null && <Stat label="Win rate" value={pct(bt.win_rate, { dp: 0 })} />}
-                {bt.profit_factor != null && <Stat label="Profit factor" value={Number(bt.profit_factor).toFixed(2)} />}
-                {bt.total_pnl != null && <Stat label="Total P&L" value={inr(bt.total_pnl, { sign: true })} />}
-                {bt.max_drawdown != null && <Stat label="Max drawdown" value={pct(bt.max_drawdown, { dp: 1 })} />}
-                {bt.sharpe_ratio != null && <Stat label="Sharpe ratio" value={Number(bt.sharpe_ratio).toFixed(2)} />}
-              </div>
-            </>
-        </Card>
         )}
 
         <Card title="Closed trades">

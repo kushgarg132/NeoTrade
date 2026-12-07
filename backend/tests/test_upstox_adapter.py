@@ -542,14 +542,6 @@ async def test_an_unreachable_upstox_is_an_http_error(monkeypatch):
         await (await _connected()).get_positions()
 
 
-def test_option_route_502_does_not_leak_the_upstream_error():
-    import httpx
-    from backend.routers.options import _upstream
-
-    err = _upstream(httpx.HTTPError("https://api.upstox.com/v2?token=SECRET"))
-    assert err.status_code == 502 and "SECRET" not in err.detail
-
-
 async def test_batch_quotes_read_the_previous_close_from_net_change(monkeypatch):
     # ohlc.close follows the last price during the day (seen 2026-11-03): it is not the previous close.
     adapter = _adapter()

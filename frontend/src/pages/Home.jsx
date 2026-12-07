@@ -113,7 +113,7 @@ const MemberHome = () => {
   useLivePoll(() => api.get(endpoints.mine.overview, { cache: false }).then((r) => setOverview(r.data)).catch(() => {}), 10_000);
   useReconnect(load);
   // A fill, a new idea or a fresh holdings snapshot shows now, not at the next poll.
-  useRefetchOn(['trades', 'suggestions', 'autopilot', 'portfolio', 'guardrails'], load);
+  useRefetchOn(['trades', 'autopilot', 'portfolio', 'guardrails'], load);
 
   const body = () => {
     if (!today) {

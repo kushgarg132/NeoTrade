@@ -446,25 +446,6 @@ async def test_max_hold_exit_paper_and_autopilot(world):
     assert [(c["symbol"], c["reason"]) for c in closed] == [("TCS", "max hold")]
 
 
-async def test_an_autopilot_trade_counts_for_the_strategy_whose_idea_it_was(world):
-    # Tagged "autopilot:engine", the paper gate never credited the strategy,
-    # so nothing could ever earn real money (Phase 19.C).
-    
-    from backend.risk.paper_gate import paper_records
-
-    db, _ = world
-    await _prefs(db)
-    order = replace(_order(qty=2), source="engine", strategy="orb_breakout")
-    await service.submit(db, None, "alice", order, now=OPEN)
-    await service.submit(db, None, "alice", replace(order, side=Side.SELL), now=OPEN)
-
-    (trade,) = await db["paper_trades"].find({"user_id": "alice"}).to_list(None)
-    assert trade["strategy"] == "orb_breakout" and trade["via"] == "autopilot:engine"
-    checks = (await paper_records(db, "alice", ["orb_breakout"], 25_000.0))["orb_breakout"]["checks"]
-    assert next(c for c in checks if c["rule"] == "trades")["have"] == 1
-
-
-
 async def test_intraday_positions_square_off_from_315_even_with_the_autopilot_off(world):
     from dataclasses import replace
 

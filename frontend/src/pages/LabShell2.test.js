@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-for (const f of ['OptionChain', 'Handbook', 'Backlog']) {
+for (const f of ['Handbook', 'Backlog']) {
   test(`${f} renders through SettingsPage`, () => {
     const src = readFileSync(new URL(`./${f}.jsx`, import.meta.url), 'utf8');
     assert.ok(src.includes('<SettingsPage') && src.includes('back="/settings/lab"'));

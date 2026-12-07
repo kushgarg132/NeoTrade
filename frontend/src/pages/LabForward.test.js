@@ -12,9 +12,6 @@ test('uses the ui kit, not the old doc kit', () => {
   assert.match(src, /ErrorLine[^\n]*onRetry/);
   assert.match(src, /<Skeleton/);
 });
-test('empty state names the action that fills it', () => {
-  assert.match(src, /<Empty[^>]*action=/);
-});
 test('jargon has a gloss and outcomes carry a sign', () => {
   assert.match(src, /Hit rate = /);
   assert.match(src, /sign: true/);

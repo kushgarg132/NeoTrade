@@ -1,4 +1,4 @@
-"""Text builders for engine proposals and exits, plus `is_admin`. Sending is
+"""The exit line for an app-placed position, plus `is_admin`. Sending is
 `backend/alerts.py`'s job."""
 
 
@@ -9,18 +9,6 @@ async def is_admin(db, user_id: str) -> bool:
 
 def _money(value) -> str:
     return "—" if value is None else f"₹{value:,.2f}"
-
-
-def proposals_text(suggestions: list[dict], heading: str) -> str:
-    lines = [heading]
-    for s in suggestions[:15]:
-        lines.append(
-            f"• {s.get('side', '')} {s.get('symbol', '?')} x{s.get('quantity') or 0:g} @ ~{_money(s.get('entry_ref'))}"
-            f" · stop {_money(s.get('stop'))} · target {_money(s.get('target'))}"
-        )
-    if len(suggestions) > 15:
-        lines.append(f"…and {len(suggestions) - 15} more")
-    return "\n".join(lines)
 
 
 def exit_line(c: dict) -> str:

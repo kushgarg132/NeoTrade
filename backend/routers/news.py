@@ -165,7 +165,7 @@ async def symbol_news(symbols: str = "", user: Optional[User] = Depends(get_opti
     from backend.database import db
     from backend.datalayer.news import COLLECTION, SCORED, ref
     from backend.datalayer.prices import _bare
-    from backend.strategies.longterm.analyst_verdict import MATERIALITY_THRESHOLD
+    from backend.datalayer.news import MATERIALITY_THRESHOLD
 
     wanted = list(dict.fromkeys(_bare(s.strip()).upper() for s in symbols.split(",") if s.strip()))[:SYMBOLS_LIMIT]
     if not wanted:
@@ -247,7 +247,7 @@ async def symbol_history(symbol: str, days: int = Query(180, ge=1, le=365), live
     from backend.database import db
     from backend.datalayer.news import COLLECTION, SCORED, ref
     from backend.datalayer.prices import _bare
-    from backend.strategies.longterm.analyst_verdict import MATERIALITY_THRESHOLD
+    from backend.datalayer.news import MATERIALITY_THRESHOLD
 
     sym = _bare(symbol.strip()).upper()
     since = datetime.now(timezone.utc) - timedelta(days=days)

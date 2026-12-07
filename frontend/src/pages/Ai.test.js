@@ -45,9 +45,8 @@ test('Paper or Live comes from the data: per Activity row, and the book badge de
   assert.match(ai, /<ErrorLine message="Couldn't load the autopilot status\." onRetry=\{today\.retry\}/);
 });
 
-test('book header says when the Lab is off and which strategies are paused', () => {
+test('book header says when the Lab is off', () => {
   assert.match(page, /ap\.lab === false[\s\S]*Lab off/);
-  assert.match(page, /ap\.paused\?\.length > 0[\s\S]*Paused on paper/);
 });
 
 test('book header is the Hero with a today chip; null-safe percent', () => {
@@ -58,7 +57,7 @@ test('book header is the Hero with a today chip; null-safe percent', () => {
   assert.match(page, /suffix="today"/);
   assert.doesNotMatch(page, /rounded-\[16px\]/);
   assert.match(page, /<Card><Skeleton rows=\{2\} \/><\/Card>/);
-  for (const s of ['Autopilot {on ?', 'cap deployed', 'Lab off', 'Paused on paper', '<StopAi compact', '/settings/autopilot', 'role="progressbar"']) assert.ok(page.includes(s), s);
+  for (const s of ['Autopilot {on ?', 'cap deployed', 'Lab off', '<StopAi compact', '/settings/autopilot', 'role="progressbar"']) assert.ok(page.includes(s), s);
 });
 
 test('accent buttons use accent-ink, not surface', () => {

@@ -302,13 +302,6 @@ class UpstoxAdapter:
             raise UpstoxHTTPError(f"Upstox {method} failed: {type(exc).__name__}") from None
         return response.to_dict()
 
-    async def option_expiries(self, underlying_key: str) -> list[str]:
-        """Every listed expiry for `underlying_key`, soonest first, as
-        YYYY-MM-DD -- read from the exchange's own contract list rather than
-        computed, so an expiry-day change never needs a code change."""
-        rows = (await self._call("OptionsApi", "get_option_contracts", underlying_key, timeout=15.0))["data"] or []
-        return sorted({str(row["expiry"])[:10] for row in rows if row.get("expiry")})
-
     async def option_chain(self, underlying_key: str, expiry: str) -> list[dict]:
         """One row per strike, lowest first, with the call and the put side
         by side: live premium, open interest and its change, volume, best

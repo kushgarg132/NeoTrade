@@ -1,6 +1,5 @@
-"""User facts: one user's portfolio, positions, journal, learning, strategy
-record. Every read filters by the `user_id` passed in, except the
-global facts at the end (every user's setups, for the strategy builder)."""
+"""User facts: one user's portfolio, positions and journal. Every read
+filters by the `user_id` passed in."""
 
 from datetime import datetime, timedelta, timezone
 from typing import Literal, Optional
@@ -106,47 +105,3 @@ async def journal(db, redis, user_id, period: Literal["today", "week", "month", 
         # All-time, estimated: charges taken, P&L after them, trade rate vs SEBI's 500/yr line.
         "costs_all_time": all_time,
     }
-
-
-@fact("learning", "What the engine learned from the user's paper trades: paused strategies, raised floors, regime "
-      "skips, results by setup, recent changes and re-tunes.", user=True, source="learning")
-async def learning(db, redis, user_id) -> dict:
-    from backend.learning.report import snapshot
-    from backend.portfolio.service import _nifty
-
-    return await snapshot(db, user_id, await _nifty(), datetime.now(timezone.utc))
-
-
-@fact("strategy_library", "The strategy library: what each strategy is for (style, regimes, needs, best/avoid) and "
-      "its record for this user (backtest gate, paper record, learned state, results by trend and reason).",
-      user=True, source="strategy library")
-async def strategy_library(db, redis, user_id, mode: Optional[Literal["INTRADAY", "LONGTERM"]] = None) -> dict:
-    from backend.learning.library import catalog
-    from backend.portfolio.service import _nifty
-
-    return {"strategies": await catalog(db, user_id, await _nifty(), mode=mode)}
-
-
-# Global facts (not user-scoped): what the strategy builder (backend/builder/draft.py) drafts from.
-
-@fact("worst_setups", "The worst setups across every user's closed paper trades, net of charges: per strategy, "
-      "by reason code, regime and signal strength.", source="paper_trades")
-async def worst_setups(db, redis, user_id, limit: int = 10) -> dict:
-    from backend.learning.attribution import attribute
-    from backend.learning.hypotheses import _all_paper_trades
-    from backend.portfolio.service import _nifty
-
-    trades = await _all_paper_trades(db)
-    rows = sorted(attribute(trades, await _nifty() if trades else []), key=lambda r: r["net"])[:limit]
-    return {"setups": rows}
-
-
-@fact("built_strategies", "Every strategy the AI strategy builder drafted: plain-words description, thesis, "
-      "status (testing/rejected/active/retired), verdict and backtest metrics.", user=True, source="built_strategies")
-async def built_strategies(db, redis, user_id, horizon: Optional[Literal["intraday", "swing"]] = None) -> dict:
-    from backend.builder.store import COLLECTION, horizon_of
-
-    # The AI's drafts plus the caller's own; user_id None (the builder's prompt) sees only the AI's.
-    keys = ("slug", "status", "description", "thesis", "verdict", "metrics")
-    docs = await db[COLLECTION].find({"owner_id": {"$in": [None, user_id]}}, {"_id": 0}).sort("drafted_at", 1).to_list(None)
-    return {"strategies": [{k: d.get(k) for k in keys} for d in docs if horizon in (None, horizon_of(d))]}

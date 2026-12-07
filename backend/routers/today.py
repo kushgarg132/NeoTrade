@@ -63,13 +63,6 @@ async def _accounts(roles: dict, user_id: str, broker_states) -> dict:
     return accounts
 
 
-async def _ideas(user_id: str) -> list[dict]:
-    """Pending ideas for the user's own account: proven strategies only."""
-    from backend.mine import actions
-
-    return await actions.ideas(db.db, user_id)
-
-
 RECON_FRESH_DAYS = 4  # a weekend plus a day: older results are not today's truth
 
 
@@ -101,10 +94,6 @@ async def _needs_you(user_id: str, accounts: Optional[dict], kill: Optional[dict
     if ai_stopped:
         items.append({"kind": "ai_loss_limit", "title": "AI account hit its daily loss limit: no new autopilot buys today",
                       "detail": "Sells still run. It resets at the next session.", "link": "/ai"})
-    async for s in db.db["suggestions"].find({"user_id": user_id, "status": "NEEDS_REVIEW"}):
-        items.append({"kind": "review", "title": f"Check {s['symbol']}: an approval was interrupted",
-                      "detail": s.get("reason") or "Check your broker's order book before approving again.",
-                      "link": "/journal"})
     async for card in db.db["chat_actions"].find({"user_id": user_id, "status": "PROPOSED"}):
         if (aware(card.get("expires_at")) or now) >= now:
             items.append({"kind": "card", "title": card.get("summary", "A card waits for you"),
@@ -165,19 +154,16 @@ async def _autopilot(user_id: str, prefs: dict) -> dict:
     """The AI account's autopilot at a glance: switch, mode, its capital
     (`account_size`, the base its returns and AI-vs-you use), the exposure cap,
     and capital in use (open positions at entry price -- no market call). `lab`:
-    with it off there are no news entries;
-    `paused`: strategies auto-retired on paper (learning/adapt.py)."""
+    with it off there are no news entries."""
     from backend.app_settings import AppSettingsStore
     from backend.autopilot.service import open_trades
-    from backend.learning.adapt import load_rules
 
     deployed = 0.0
     for t in await open_trades(db.db, user_id):
         deployed += (t.get("quantity") or 0) * (t.get("entry_price") or 0)
     return {"enabled": bool(prefs.get("autopilot_enabled")), "live": bool(prefs.get("autopilot_live")),
             "capital": prefs.get("account_size"), "exposure_cap": prefs.get("max_exposure"),
-            "deployed": round(deployed, 2), "lab": await AppSettingsStore(db.db).get_lab_enabled(),
-            "paused": sorted((await load_rules(db.db, user_id)).paused)}
+            "deployed": round(deployed, 2), "lab": await AppSettingsStore(db.db).get_lab_enabled()}
 
 
 async def _backdrop(now: datetime) -> dict:
@@ -285,7 +271,6 @@ async def today(user: User = Depends(get_current_user), broker_states=Depends(ge
     coros = {
         "pulse": digest.cached_pulse(db.db, user.id, now),
         "needs_you": _needs_you(user.id, accounts, kill, now, admin, bool(first["ai_stopped"])),
-        "proposals_total": _ideas(user.id),
         "changes": _changes(user.id, now),
         "autopilot": _autopilot(user.id, prefs),
         "setup": _setup(user.id, prefs),
@@ -302,7 +287,6 @@ async def today(user: User = Depends(get_current_user), broker_states=Depends(ge
     if admin:  # You vs Picks: admin-only while Picks is (routers/picks.py).
         coros["scoreboard"] = digest.scoreboard(db.db, user.id, roles, now)
     got = await together(coros)
-    ideas = got["proposals_total"]
     return {
         "market": {"open": in_session(now), "as_of": now},
         "phase": phase,
@@ -312,15 +296,13 @@ async def today(user: User = Depends(get_current_user), broker_states=Depends(ge
         "unjournaled": got.get("unjournaled"),
         "picks_top": got.get("picks_top"),
         "accounts": accounts,
-        "live_armed": {"autopilot": bool(prefs.get("autopilot_enabled") and prefs.get("autopilot_live")),
-                       "strategies": prefs.get("live_strategies") or []},
+        "live_armed": {"autopilot": bool(prefs.get("autopilot_enabled") and prefs.get("autopilot_live"))},
         "kill_switch": kill, "ai_stopped": bool(first["ai_stopped"]),
         "pulse": got["pulse"],
         "needs_you": got["needs_you"] or [],
         "mine_actions": acts[:TOP_ACTIONS],
         "mine_actions_total": len(acts),
         "scoreboard": got.get("scoreboard"),
-        "proposals_total": None if ideas is None else len(ideas),
         "ai_activity": log,
         "changes": got["changes"],
         "autopilot": got["autopilot"],
@@ -351,8 +333,7 @@ async def attention(user: User = Depends(get_current_user), broker_states=Depend
     ai_stopped = await _ai_stopped(user.id, now)
     return {"count": len(await _needs_you(user.id, accounts, kill, now, user.role == "admin", ai_stopped)),
             "accounts": accounts or {}, "kill_switch": kill, "ai_stopped": ai_stopped,
-            "live_armed": {"autopilot": bool(prefs.get("autopilot_enabled") and prefs.get("autopilot_live")),
-                           "strategies": prefs.get("live_strategies") or []}}
+            "live_armed": {"autopilot": bool(prefs.get("autopilot_enabled") and prefs.get("autopilot_live"))}}
 
 
 @router.get("/reconciliation")

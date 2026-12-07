@@ -21,8 +21,8 @@ test('old paths map where the spec says', () => {
     '/portfolio': '/money', '/portfolio/holdings': '/money?tab=holdings', '/portfolio/tax': '/money?tab=tax',
     '/portfolio/import': '/money?tab=holdings', '/portfolio/news': '/market?tab=news',
     '/portfolio/watchlist': '/market?tab=watchlist', '/journal': '/money?tab=journal', '/picks': '/ideas',
-    '/ai/book': '/ai?tab=positions', '/lab': '/settings/lab/strategies',
-    '/lab/limits': '/settings/autopilot', '/lab/options': '/settings/lab/options', '/lab/runs': '/settings/lab/runs',
+    '/ai/book': '/ai?tab=positions', '/lab': '/settings/lab',
+    '/lab/limits': '/settings/autopilot', '/lab/options': '/settings/lab', '/lab/runs': '/settings/lab/runs',
     '/lab/forward': '/settings/lab/forward', '/lab/handbook': '/settings/lab/handbook', '/lab/backlog': '/settings/lab/backlog',
     '/mine': '/money', '/system': '/settings/lab/handbook', '/research': '/',
   };
@@ -30,7 +30,7 @@ test('old paths map where the spec says', () => {
 });
 
 test('the lab pages are admin routes', () => {
-  for (const p of ['strategies', 'options', 'runs', 'forward', 'handbook', 'backlog']) assert.ok(ADMIN_ROUTES.includes(`/settings/lab/${p}`));
+  for (const p of ['runs', 'forward', 'handbook', 'backlog']) assert.ok(ADMIN_ROUTES.includes(`/settings/lab/${p}`));
   assert.ok(!ADMIN_ROUTES.includes('/settings'));
 });
 

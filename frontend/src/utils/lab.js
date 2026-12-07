@@ -1,12 +1,5 @@
 const DASH = '–';
 
-export const strategiesState = (b) => {
-  if (!b) return DASH;
-  const s = b.strategies || [];
-  if (!s.length) return 'No strategies';
-  return `${s.length} strategies · ${s.filter((x) => x.live_switch === true).length} live`;
-};
-
 export const runsState = (b, now = Date.now()) => {
   if (!b) return DASH;
   const r = (b.runs || [])[0];

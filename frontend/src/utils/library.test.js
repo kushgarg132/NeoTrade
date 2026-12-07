@@ -1,25 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { recordLine, statusOf, strategyAbout, STRATEGY_ABOUT } from './library.js';
-
-const card = (over = {}) => ({
-  backtest: { passed: true }, paper: { passed: true }, learned: { paused: false }, stats: { all: null }, ...over,
-});
-
-test('status from gates and learning', () => {
-  assert.equal(statusOf(card()), 'live-ready');
-  assert.equal(statusOf(card({ paper: { passed: false } })), 'paper');
-  assert.equal(statusOf(card({ backtest: null })), 'untested');
-  assert.equal(statusOf(card({ learned: { paused: true } })), 'paused');
-});
-
-test('record line', () => {
-  assert.equal(recordLine(card()), 'No paper trades yet');
-  assert.equal(recordLine(card({ stats: { all: { trades: 12, win_rate: 0.583, net: 3200 } } })),
-    '12 trades · win 58% · net ₹+3,200');
-  assert.equal(recordLine(card({ stats: { all: { trades: 1, win_rate: 0, net: -45.6 } } })),
-    '1 trade · win 0% · net ₹−46');
-});
+import { strategyAbout, STRATEGY_ABOUT } from './library.js';
 
 test('strategy codes read as names', async () => {
   const { strategyName } = await import('./library.js');
@@ -34,8 +15,7 @@ test('strategyName spaces a family prefix', async () => {
   assert.equal(strategyName('orb_breakout'), 'Opening-range breakout');
 });
 
-test('strategyAbout: card description, then the table, then picks:, else null', () => {
-  assert.equal(strategyAbout('built:x', { built: { description: 'Mine' } }), 'Mine');
+test('strategyAbout: the table, then picks:, else null', () => {
   assert.match(strategyAbout('picks:pullback'), /Picks setup/);
   assert.match(strategyAbout('rotation'), /momentum/);
   assert.equal(strategyAbout('nope'), null);

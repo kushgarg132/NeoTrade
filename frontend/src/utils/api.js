@@ -174,20 +174,14 @@ export const endpoints = {
     return q ? `/trading/trades?${q}` : '/trading/trades';
   },
   trade: (id) => `/trading/trades/${encodeURIComponent(id)}`,
-  backtest: (name) => `/trading/backtests/${encodeURIComponent(name)}`,
   roundTrip: (id) => `/journal/round-trips/${encodeURIComponent(id)}`,
   marketSector: (name) => `/market/sector/${encodeURIComponent(name)}`,
   newsItem: (id) => `/news/item/${encodeURIComponent(id)}`,
-  options: {
-    expiries: (underlying) => `/options/expiries?underlying=${underlying}`,
-    chain: (underlying, expiry) => `/options/chain?underlying=${underlying}&expiry=${expiry}`,
-  },
   system: {
     status: '/system/status',
     schedule: '/system/schedule',
     backlog: '/system/backlog',
     item: (id) => `/system/backlog/${id}`,
-    builderRun: '/system/builder/run',
   },
   labRuns: { list: '/lab/runs', one: (id) => `/lab/runs/${id}` },
   forward: { scorecard: '/forward/scorecard', records: '/forward/records' },
@@ -207,32 +201,13 @@ export const endpoints = {
     history: (days = 90) => `/picks/history?days=${days}`,
     dismiss: (id) => `/picks/${encodeURIComponent(id)}/dismiss`,
   },
-  builtStrategies: '/strategies/built',
-  strategyVocabulary: '/strategies/vocabulary',
-  describeStrategy: '/strategies/describe',
-  strategyLibrary: (mode) => `/strategies/library${mode ? `?mode=${mode}` : ''}`,
   trading: {
-    start: '/trading/start',
-    stop: '/trading/stop',
-    runs: '/trading/runs',
     positions: (venue) => inBook('/trading/positions', venue),
     fills: (venue) => inBook('/trading/fills', venue),
     killSwitch: '/trading/kill-switch',
-    backtest: (name) => `/trading/backtests/${name}`,
     trades: (status, venue, mode) =>
       inMode(status ? `/trading/trades?status=${status}` : '/trading/trades', venue, mode),
     instruments: (q) => `/trading/instruments?q=${encodeURIComponent(q)}`,
-  },
-  suggestions: {
-    list: (params = {}) => {
-      const query = new URLSearchParams(
-        Object.entries(params).filter(([, value]) => value)
-      ).toString();
-      return query ? `/suggestions?${query}` : '/suggestions';
-    },
-    approveLive: (id) => `/suggestions/${id}/approve-live`,
-    reject: (id) => `/suggestions/${id}/reject`,
-    scan: '/suggestions/scan',
   },
   analytics: {
     pnl: (venue, mode) => inMode('/analytics/pnl', venue, mode),
@@ -290,7 +265,6 @@ export const endpoints = {
     note: (id) => `/journal/round-trips/${encodeURIComponent(id)}/note`,
     betaMetrics: '/journal/beta-metrics',
     betaUsers: '/journal/beta-users',
-    learning: '/journal/learning',
   },
   broker: {
     status: (broker) => `/broker/${broker}/status`,
@@ -319,8 +293,6 @@ export const endpoints = {
     omnirouteCatalog: '/settings/omniroute-catalog',
     preferences: '/settings/preferences',
     goal: '/settings/goal',
-    strategies: '/settings/strategies',
-    promotion: '/settings/strategies/promotion',
     portfolioVerdicts: '/settings/portfolio-verdicts',
     brokerCredentials: '/settings/broker-credentials',
   },

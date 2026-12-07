@@ -102,26 +102,6 @@ def test_quick_analyze_is_rate_limited_per_user(monkeypatch):
     assert client.post("/api/v1/quick-analyze/TCS").status_code == 429
 
 
-async def test_stopping_an_already_stopped_run_is_404(monkeypatch):
-    from fastapi import HTTPException
-
-    from backend.routers import trading
-    from backend.runs import RunStore
-    from backend.routers.trading import StopRequest
-
-    runs = RunStore(AsyncMongoMockClient()["t"])
-    await runs.collection.insert_one({"run_id": "r1", "user_id": "alice", "status": "STOPPED"})
-    published = []
-
-    async def fake_publish(*a, **k):
-        published.append(a)
-
-    monkeypatch.setattr(trading.hub, "publish", fake_publish)
-    with pytest.raises(HTTPException) as err:
-        await trading.stop_trading(StopRequest(run_id="r1"), user=_USER, runs=runs)
-    assert err.value.status_code == 404 and not published
-
-
 async def test_collection_indexes_are_created_and_unique_ones_enforced():
     from backend.server import ensure_collection_indexes
 

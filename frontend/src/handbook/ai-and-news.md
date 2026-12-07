@@ -43,9 +43,7 @@ NeoTrade key).
 | `research_report.md` | standard | the stock's research note and thesis |
 | `market_brief.md` | standard | the market brief (hourly in session, only when the regime moved or material news landed) |
 | `index_move.md` | standard | why an index moved in its last session (Redis `index_move:<ticker>`, shared: 15 min while dated today, then until the next 9:15 AM IST open, ≤ 6 h) |
-| `portfolio_review.md` | deep | holdings write-up and action plan |
-| `learning_review.md` | standard | Friday learning note |
-| `strategy_hypotheses.md` | deep | monthly threshold ideas |
+| `portfolio_review.md` | deep | holdings write-up and action plan (sell or trim only) |
 | `chat.md` | deep | the margin-note chat and Telegram |
 | `chat_followups.md` | fast | follow-up suggestions after a reply |
 | `peers.md` | deep | peer companies for research |
@@ -67,12 +65,9 @@ Each feature row has an **On/Off switch** (admin, `POST /settings/llm-feature`,
 returns nothing for that feature, so every caller takes its "LLM disabled" path: chat says the
 AI is unavailable, the plan falls back, research notes and the brief are skipped, and news
 stops triaging and scoring (items wait, then go STALE).
-Beside them, the **Lab** switch (admin, `POST /settings/lab`, `app_settings.lab_enabled`, **off by
-default**, read through `app_settings.py::lab_on`) is one outer gate on the experimental jobs: the
-news-triggered autopilot entries
-(`datalayer/reactor.py::_scan_user`), the weekly strategy builder (`builder/draft.py::start_if_due`), the monthly
-re-tune (`learning/retune.py::start_if_due`) and nightly learning (`scheduler.py::_learn`). Off, each
-skips with one info log line a day; per-user switches still apply inside it.
+Beside them, the **Lab** switch (admin, `POST /settings/lab`, `app_settings.lab_enabled`) gated the
+weekly strategy builder, the monthly re-tune, nightly learning and news-triggered proposals. All four
+were deleted on 2026-12-07, so the switch gates nothing today; it is kept for the next experiment.
 
 <!-- live:ai -->
 
@@ -179,9 +174,8 @@ Ingest loops in `backend/datalayer/`:
    pref (held / held+watched / all / off; held = the own account's real holdings, `mine_holdings`), one alert per user and target an hour, by
    Telegram (`reactor.py::_deliver` through `alerts.alert`: instant `news_breaking` when a held name's
    impact reaches `breaking_news_min`, default 7, otherwise a batched `news` line in the digest)
-   and an in-app toast. `news_scan` (120 s) re-scans the names it moves for new
-   long-term proposals — the autopilot takes only those moved by a proven theme (below),
-   the rest stay yours to decide; `news_exits` only shadow-logs what the autopilot would sell.
+   and an in-app toast. News makes no trade proposals (the `news_scan` loop was deleted
+   2026-12-07); `news_exits` only shadow-logs what the autopilot would sell.
 6. **Learn** — `news_outcomes` (5 min): each material item's move at +1 h, +1 d, +5 d against
    Nifty; weekly theme weights (0.5–1.5) shift influence between items, never the range.
    A theme is *proven* (scope, theme and direction, 20+ outcomes, 1-day hit rate over 50%)

@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 
 from backend.configs.settings import settings
 from backend.engine.session import IST
-from backend.system.jobs import BUILDER, DAILY_PASS, DATA_QUALITY, LOOPS, last_runs
+from backend.system.jobs import DAILY_PASS, DATA_QUALITY, LOOPS, last_runs
 
 STARTED_AT = datetime.now(timezone.utc).isoformat()
 CACHE_SECONDS = 30
@@ -44,20 +44,17 @@ async def _data_alerts(db, redis, now) -> list[str]:
 
 async def _jobs(db, redis) -> dict:
     from backend.datalayer.worker import heartbeat_ages
-    from backend.runs import ALIVE_KEY
     from backend.scheduler import seconds_until_next_run
 
-    runs = await last_runs(redis, [DAILY_PASS, DATA_QUALITY, BUILDER, *LOOPS])
+    runs = await last_runs(redis, [DAILY_PASS, DATA_QUALITY, *LOOPS])
     now = datetime.now(timezone.utc)
     return {
         "daily_pass": runs[DAILY_PASS],
         "data_quality": runs[DATA_QUALITY],
         "data_alerts": await _data_alerts(db, redis, now),
-        "builder": runs[BUILDER],
         "next_daily_pass_at": (now + timedelta(seconds=seconds_until_next_run(now))).isoformat(),
         "loops": {name: runs[name] for name in LOOPS},
         "ingest": await heartbeat_ages(redis),
-        "workers_alive": len([k async for k in redis.scan_iter(match=ALIVE_KEY.format("*"))]),
     }
 
 

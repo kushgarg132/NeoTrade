@@ -72,9 +72,9 @@ Then nothing for eight months.
 
 | Limit, as found | How it was closed |
 |---|---|
-| No backtest gate — a registered strategy traded at once | Phase 3 gate, then the paper gate |
+| No backtest gate — a registered strategy traded at once | Phase 3 gate, then the paper gate (both deleted with the engine, 2026-12-07) |
 | Single-process state (`_RUNS`, hub, scheduler) | Phase 7: Redis pub/sub, locks, heartbeats |
 | One LLM singleton; per-user model stored but unused | tiers per kind of task, chosen by the admin |
-| `/trading/start` trusted request-body risk caps | caps read from stored prefs |
-| Backtest drawdown / Sharpe hardcoded to 0 | `backend/engine/metrics.py` computes both |
+| `/trading/start` trusted request-body risk caps | caps read from stored prefs (the route went with the engine, 2026-12-07) |
+| Backtest drawdown / Sharpe hardcoded to 0 | computed in `engine/metrics.py` until the engine was deleted (2026-12-07) |
 | An old agent blend (`confidence×0.6 + alignment×0.4`) beside the 30% cap | removed; every source emits `Intent` into `composite.py` |

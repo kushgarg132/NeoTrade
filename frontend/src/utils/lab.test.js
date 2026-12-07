@@ -1,20 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  strategiesState, runsState, forwardState, newsAccuracyState, handbookState, backlogState, betaState,
+  runsState, forwardState, newsAccuracyState, handbookState, backlogState, betaState,
   filterUsers, sortUsers, nextUserSort, dayLabel,
 } from './lab.js';
 
 test('undefined is a dash everywhere', () => {
-  for (const f of [strategiesState, runsState, forwardState, newsAccuracyState, handbookState, backlogState, betaState]) {
+  for (const f of [runsState, forwardState, newsAccuracyState, handbookState, backlogState, betaState]) {
     assert.equal(f(undefined), '–');
   }
-});
-
-test('strategies', () => {
-  const strategies = Array.from({ length: 12 }, (_, i) => ({ live_switch: i < 2 }));
-  assert.equal(strategiesState({ strategies }), '12 strategies · 2 live');
-  assert.equal(strategiesState({ strategies: [] }), 'No strategies');
 });
 
 test('runs', () => {

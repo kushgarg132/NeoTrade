@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import SettingsPage from './SettingsPage';
 import Card from '../components/ui/Card';
 import Badge from '../components/ui/Badge';
@@ -78,8 +77,7 @@ const LabForward = () => {
           {error && <ErrorLine message={error} onRetry={load} />}
           {!error && rows === null && <Skeleton rows={4} />}
           {rows && rows.length === 0 && (
-            <Empty title="Nothing scored yet" body="Decisions are recorded as they happen and scored after their horizon, in the 16:00 IST pass. Run a strategy on paper to start the record."
-                   action={<Link to="/settings/lab/strategies" className="inline-flex items-center min-h-11 px-4 rounded-[12px] bg-[var(--accent)] text-[var(--accent-ink)] text-[15px] font-semibold">Open Strategies</Link>} />
+            <Empty title="Nothing scored yet" body="Decisions are recorded as they happen and scored after their horizon, in the 16:00 IST pass." />
           )}
           {rows && rows.length > 0 && rows.map((r) => {
             const key = `${r.source}:${r.name}`;

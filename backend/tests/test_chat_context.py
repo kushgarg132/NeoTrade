@@ -24,8 +24,7 @@ async def test_snapshot_is_scoped_to_the_user():
     db = AsyncMongoMockClient()["test_db"]
     await _seed(db)
     snap = await build_snapshot(db, None, "alice")
-    assert snap["decisions"]["pending"] == 1
-    assert [s["symbol"] for s in snap["decisions"]["top"]] == ["SJVN"]
+    assert "decisions" not in snap
     assert snap["limits"]["daily_loss_limit"] == 5000.0
     assert "BOBCO" not in format_snapshot(snap)
 
@@ -40,7 +39,7 @@ async def test_snapshot_marks_a_failing_section_unavailable(monkeypatch):
     monkeypatch.setattr(context, "latest_snapshot", boom)
     snap = await build_snapshot(db, None, "alice")
     assert "unavailable" in snap["portfolio"]
-    assert snap["decisions"]["pending"] == 1
+    assert snap["limits"]["daily_loss_limit"] == 5000.0
     assert "unavailable" in format_snapshot(snap)
 
 
@@ -51,8 +50,3 @@ def test_plan_names_reads_bold_bullets():
     assert plan_names(None, "add") == []
 
 
-async def test_non_admin_snapshot_shows_no_ideas():
-    db = AsyncMongoMockClient()["test_db"]
-    await _seed(db)
-    snap = await build_snapshot(db, None, "bob")
-    assert snap["decisions"]["pending"] == 0 and snap["decisions"]["top"] == []

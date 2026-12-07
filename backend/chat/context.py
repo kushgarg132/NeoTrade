@@ -16,8 +16,6 @@ from backend.journal.store import JournalStore
 from backend.portfolio.service import latest_snapshot
 from backend.prefs import PrefsStore
 from backend.risk.kill_switch import KillSwitchStore
-from backend.runs import RunStore, run_summary
-from backend.suggestions.store import SuggestionStore
 
 logger = logging.getLogger(__name__)
 
@@ -63,30 +61,13 @@ async def _broker(db, user_id, now):
     }
 
 
-async def _decisions(db, user_id, now):
-    from backend.risk.paper_gate import for_mine
-    from backend.suggestions.notify import is_admin
-
-    if not await is_admin(db, user_id):  # engine ideas are admin-only advice
-        return {"as_of": now.isoformat(), "pending": 0, "top": []}
-    pending = await for_mine(db, user_id, await SuggestionStore(db).list(user_id, status="PENDING", limit=200))
-    top = sorted(pending, key=lambda s: (s.get("score") or {}).get("final") or 0, reverse=True)[:3]
-    return {
-        "as_of": now.isoformat(), "pending": len(pending),
-        "top": [{"id": s["id"], "symbol": s["symbol"], "side": s["side"], "mode": s["mode"],
-                 "score": round((s.get("score") or {}).get("final") or 0, 2)} for s in top],
-    }
-
-
 async def _paper(db, user_id, now):
-    runs = await RunStore(db).list_active(user_id)
     tripped = await KillSwitchStore(db).is_tripped(user_id, now.astimezone(IST).date())
     open_paper = await db["paper_positions"].count_documents(
         {"user_id": user_id, "quantity": {"$ne": 0}, "venue": {"$ne": "live"}}
     )
     return {
         "as_of": now.isoformat(),
-        "running": [run_summary(r) for r in runs],
         "open_paper_positions": open_paper,
         "kill_switch": {"tripped": bool(tripped), "reason": (tripped or {}).get("reason")},
     }
@@ -101,7 +82,7 @@ async def _limits(db, user_id, now):
     }
 
 
-SECTIONS = {"portfolio": _portfolio, "broker": _broker, "decisions": _decisions, "paper": _paper, "limits": _limits}
+SECTIONS = {"portfolio": _portfolio, "broker": _broker, "paper": _paper, "limits": _limits}
 
 
 async def build_snapshot(db, redis, user_id: str, now: Optional[datetime] = None) -> dict:

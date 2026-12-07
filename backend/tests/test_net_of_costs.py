@@ -46,6 +46,3 @@ async def test_gross_positive_net_negative_trade_counts_as_a_loss():
     assert out["month"]["win_rate"] == 0.0
 
 
-def test_paper_intraday_fills_on_next_open():
-    from backend.routers import trading
-    assert "fill_on_next_open=True" in inspect.getsource(trading)

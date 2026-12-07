@@ -61,8 +61,8 @@ async def test_messages_escape_headlines_for_telegram_html(db):
     text = digest.postclose_text(p, {"mine": -120.0, "ai": 35.0}, [{"title": "RBI policy"}])
     assert "&lt;misses&gt; &amp; cuts" in text and "<misses>" not in text
     assert "DOWN: HOLD → SELL" in text and "you −₹120 · AI +₹35" in text and "Tomorrow: RBI policy" in text
-    pre = digest.premarket_text(p, {"DOWN": p["movers"][0]["why"]}, 0, {"enabled": True, "live": False, "deployed": 0})
-    assert "no strategy has earned it yet" in pre and "autopilot paper" in pre
+    pre = digest.premarket_text(p, {"DOWN": p["movers"][0]["why"]}, {"enabled": True, "live": False, "deployed": 0})
+    assert "autopilot paper" in pre
 
 
 def test_post_close_names_a_reconciliation_mismatch_only_when_there_is_one():

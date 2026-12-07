@@ -43,7 +43,7 @@ CLOSE_UNAUTHORIZED = 1008
 # What `subscribe` accepts: the fixed event topics stores publish to, or one
 # price topic per symbol. The price pump polls every subscribed symbol, so an
 # open-ended topic list would be an open-ended quote bill.
-_FIXED_TOPICS = {"trades", "positions", "pnl", "runs", "suggestions", "portfolio", "guardrails", "news", "autopilot"}
+_FIXED_TOPICS = {"trades", "positions", "pnl", "portfolio", "guardrails", "news", "autopilot"}
 # Same symbol shape the watchlist accepts (routers/watchlist.py).
 _PRICE_TOPIC = re.compile(r"^prices:[A-Za-z0-9&._ -]{1,30}$")
 # A one-shot request's reply topic (frontend lib/ws.js `request`).

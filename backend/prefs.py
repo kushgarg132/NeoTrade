@@ -18,9 +18,7 @@ DEFAULTS = {
     "max_exposure": 1_000_000.0,  # per-day capital cap: total exposure allowed at once
     "per_trade_cap": 100_000.0,  # hard notional ceiling for any single trade
     "daily_loss_limit": 50_000.0,  # kill-switch trigger: cumulative loss for the day
-    "scan_enabled": True,
     "omniroute_model": None,
-    "live_strategies": [],  # strategy names the user has toggled to trade with real orders
     # Guardrails (backend/guardrails/): watch the user's own broker activity
     # during the session. Off until the user turns it on; 0 turns a rule off.
     "guardrails_enabled": False,
@@ -114,13 +112,3 @@ class PrefsStore:
             )
         return await self.get(user_id)
 
-    async def scan_enabled_users(self) -> list[dict]:
-        """Users the scheduled scan should run for. A user who has never
-        opened settings has no document at all, so absence means enabled --
-        matching DEFAULTS rather than silently excluding them. The autopilot
-        trades the scan's proposals, so it keeps the scan on."""
-        cursor = self.collection.find({"scan_enabled": False, "autopilot_enabled": {"$ne": True}})
-        opted_out = {doc["user_id"] for doc in await cursor.to_list(length=None)}
-
-        users = await self.collection.database["users"].find({}).to_list(length=None)
-        return [await self.get(u["id"]) for u in users if u["id"] not in opted_out]

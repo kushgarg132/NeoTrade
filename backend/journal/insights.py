@@ -18,7 +18,7 @@ LOSS_STREAK = 2
 LATE_TRADE_NUMBER = 4  # the 4th and later trades opened on one day
 SIZE_UP_RATIO = 1.25
 HOLD_RATIO = 1.5
-NEWS_IMPACT = 6  # MATERIALITY_THRESHOLD in backend/strategies/longterm/analyst_verdict.py
+NEWS_IMPACT = 6  # datalayer/news.py::MATERIALITY_THRESHOLD
 CHASE_MINUTES = 15
 
 _BUCKETS = [

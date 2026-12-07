@@ -8,36 +8,29 @@ Two accounts, one decision path, and the rails that sit between a signal and a r
 | Account | What it is | Ledger (`paper_*` collections, `user_id` field) | Who can place orders |
 |---|---|---|---|
 | **Mine** (role `mine`) | Your own broker account | `<user>:mine` for orders the app placed (`engine/persistence.py::mine_book`); your real holdings are `portfolio/service.py::mine_holdings` | Only you, for real money: a one-tap approval, a chat card or the order ticket, each confirmed twice. There is no paper venue here |
-| **AI** (role `ai`) | A separate broker account the app runs | paper: `<user>` (the engine, the factor portfolio, the autopilot); live: `<user>:autopilot` | The engine and the autopilot, without a tap, inside the fence |
+| **AI** (role `ai`) | A separate broker account the app runs | paper: `<user>` (the factor portfolio, the autopilot); live: `<user>:autopilot` | The autopilot, without a tap, inside the fence |
 
 The AI account on paper is what used to be called Practice. Every trade keeps `strategy` = the strategy whose idea
-it was and `via` = the path that placed it (e.g. `autopilot:engine`), so the paper gate and
-learning credit the right strategy. The AI book as a whole is
+it was and `via` = the path that placed it (e.g. `autopilot:rotation`, `autopilot.service.TAG` + source), so the scorecard credits
+the right strategy. The AI book as a whole is
 `autopilot/service.py::ai_book_query`. Nothing routes an AI order to `mine`, and nothing
 falls back from one account to another.
 
-## The decision path
+## Where orders come from
 
-One path turns market data into a trade. The LLM is not in it.
+The strategy engine (intraday runs, the 4 PM long-term scan, the suggestions inbox, Learning and
+the Strategy builder) was deleted on 2026-12-07: no strategy showed an edge after charges
+(`docs/audits/2026-12-07-reliability-audit.md`). What places or books orders now:
 
-```
-bar / tick → Strategy.on_bar → Intent → score_intent → size_intents → Proposal
-          → INTRADAY: execution.submit → fill → portfolio + ledger
-          → LONGTERM: SuggestionSink → suggestions → you approve → fill
-```
-
-| Stage | Where | Produces |
+| Source | Account | Where |
 |---|---|---|
-| Strategy | `backend/engine/protocols.py::Strategy`, `backend/strategies/base.py` | `Intent` |
-| Scoring | `backend/scoring/composite.py::score_intent` | `CompositeScore` or `None` |
-| Sizing | `backend/engine/runner.py::size_intents` | `Proposal` |
-| Routing | `backend/engine/runner.py::run`, `backend/suggestions/sink.py` | order or suggestion |
-| Fills | `backend/engine/execution/` (`simulated`, `broker`, `routing`, `autopilot`) | `Fill` |
-| Book | `backend/engine/portfolio.py`, `backend/engine/persistence.py::LedgerStore` | positions, P&L, ledger |
+| Weekly rotation | AI (paper or live), no tap, inside the fence | `backend/autopilot/rotation.py`, `autopilot/service.py::submit` |
+| Factor portfolio | AI paper only | `backend/factor/paper.py::rebalance` -> `suggestions/service.py::fill_on_paper` |
+| Picks | AI paper only (`source="picks"`) | `backend/autopilot/picks.py` |
+| Chat card or order ticket | Mine, real money, two taps | `chat/actions.py` -> `suggestions/service.py::execute_live_order` |
 
-`Intent` (`backend/core/models.py::Intent`) is deliberately thin: symbol, side, strength
-0–1, non-empty `reason_codes`, stop and target hints. No price, size or time — those are
-added downstream, which is what makes the cap below enforceable.
+The LLM never places an order. Old engine trades still open in a book keep their exits
+(`autopilot/service.py::check_exits`, `suggestions/exits.py`).
 
 ## The invariants
 
@@ -47,122 +40,21 @@ These make conviction legible. Enforced in code and tests, not by discipline.
   `CompositeScore.__post_init__` clamps `ai_weight` on a frozen dataclass, so 0.99 still
   becomes 0.30. Tested in `backend/tests/test_composite_score.py`.
 - **AI cannot rescue a trade the rules did not support.** `RULE_FLOOR = 0.45`
-  (`composite.py:16`); `score_intent` returns `None` below it and the runner drops the intent.
-- **Exactly one conviction formula.** Any new idea source emits `Intent` and goes through
-  `composite.py`.
+  (`composite.py:16`); `score_intent` returns `None` below it.
+- **Exactly one conviction formula.** `composite.py` (used by the portfolio rules and research).
 - **Every intent carries reasons.** `Intent.__post_init__` rejects empty `reason_codes`.
 - **Every per-account record carries `user_id`.**
-- **Sizing lives in `size_intents` + `RiskRules`** (`backend/risk/rules.py`), never
-  in a strategy. Risk per trade scales with conviction: `BASE_RISK_PCT × final score`.
-  An entry whose target cannot beat `COST_MULTIPLE` (3) × its round-trip charges and slippage
-  is dropped; each run counts these in `progress.below_cost`, shown on Paper → engine as
-  "too small to beat charges".
-
-## Strategies
-
-Registered in `backend/strategies/registry.py`; each class carries a `CARD`
-(`backend/strategies/card.py`: style, regimes it suits, conditions, best/avoid, typical
-hold), shown in Lab → Strategies with this account's record and what each still needs.
-
-- **Intraday:** `orb_breakout`, `vwap_reversion`, `volume_surge`, `rsi_momentum_scalp`, and the
-  news-aware set `gap_and_go`, `gap_fill_fade` (per-day catalyst map,
-  `backend/datalayer/catalysts.py`), `trend_day_pullback`, `relative_strength_sector`
-  (vs Nifty 200 sector peers in the same run); `orb_options` buys the ATM call/put on an
-  ORB breakout in ten liquid F&O names, paper only for priced contracts.
-- **Long-term:** quality momentum, analyst verdict, technical breakout, MACD crossover,
-  mean reversion (`backend/strategies/longterm/`), the cash-secured put, and the
-  **factor portfolio** (`backend/factor/`: Nifty 200 momentum + low-vol, monthly rebalance,
-  risk-off below the 200-DMA) on its own paper book.
-
-Under the honest backtester (net of charges, 10 bps slippage) every intraday strategy loses
-before charges too (PF 0.63–0.80). Intraday stays experimental and off by default. The
-factor portfolio backtests best (2012–2026: ~19% CAGR, Sharpe 1.6, max DD −16%), but on
-today's Nifty 200 list: measured against survivorship-free yardsticks that flatters it by
-~4–8% a year (`backend/factor/survivorship.py`, ROADMAP 17.3.1), leaving no clear edge over
-the index. Its forward paper record is the evidence that counts.
-
-**Who follows a live order.** Every real order is a `live_orders` row. One the engine sent has
-no broker role and is polled only by its run (`BrokerExecutionClient.poll_once`); one sent by
-approve-live, the chat or the autopilot carries its role (`mine` / `ai`) and is followed only
-by the reconciler (`engine/reconcile.py`), which books late fills to that row's ledger. Every
-status change is a compare-and-set (`LiveOrderStore.claim`), so a fill seen by two of them —
-a run and the user's other run, or `execute_live_order` and the reconciler — is booked once.
-
-## Strategy builder
-
-The AI drafts strategies from a fixed vocabulary of blocks (setups, filters, stops, targets:
-`backend/strategies/blocks/vocab.py`); it never writes code, only a spec the blocks interpret.
-
-Weekly (Friday, `backend/builder/draft.py::run`, details in Jobs & Ops): up to 3 drafts, each
-validated (`backend/builder/validate.py::validate_spec`, duplicates dropped) and backtested over a year of
-5-minute bars. A draft goes **active** only if all three checks pass:
-
-1. The backtest gate: profit factor ≥ 1.3, ≥ 30 trades, drawdown ≤ 15%, ≥ 365 days.
-2. The last 90 days alone are net-positive (the holdout).
-3. Deflated Sharpe ≥ 0.95 over every draft ever tried, so a lucky draw among many does not pass.
-
-Active strategies appear in Lab → Strategies as `built:<slug>` with a **Built** badge; failures sit
-under "Tried and rejected" with the reason. They trade on paper first, then need both gates to real money
-(above) like any strategy. Each takes at most one entry per symbol per day and exits by its stop, target or the
-15:15 square-off. `backend/strategies/built.py::BlockStrategy` starts each symbol fresh every session, seeded
-only with the previous close, so a backtest and a live feed see the same indicators (ATR and volume blocks
-warm up each morning). At most 5 are active
-(`draft.py::MAX_ACTIVE`); one the learning rules keep paused for 30 days is retired
-(`draft.py::_retire_paused`).
-
-**Swing drafts** (`"horizon": "swing"`, daily-bar blocks) are a second weekly prompt
-(`backend/prompts/strategy_builder_swing.md`, up to 3 more drafts) and their own 5-active cap
-(`draft.py::_make_room`). They test on 3 years of the stored daily bars after 300 days of warm-up
-(`draft.py::_swing_history`; no broker session needed; fewer than 30 symbols with bars leaves them
-`testing`), with delivery charges. Four checks: the same gate, the last **180** days net-positive,
-deflated Sharpe over swing drafts only (`backend/builder/store.py::trial_sharpes`), and the
-**benchmark**: the net return over the 3 years must beat an equal-weight buy-and-hold of the same
-stocks, less one round trip of charges (`draft.py::_benchmark`; "benchmark: +x% < buy-and-hold +y%").
-
-Swing blocks (`backend/strategies/blocks/vocab.py::SWING_SETUPS` / `SWING_FILTERS` / `SWING_EXITS`): setups `breakout_n`, `pullback_ma`,
-`rsi2_dip`, `gap_hold`, `momentum_rank`, `volume_breakout`; filters `trend_ma`, `regime_is`, `sector_rs`,
-`atr_pct`, `liquidity`. Swing is long only. Exits: a stop (`atr_multiple` or `swing_low`, the lowest low of
-the last 5 bars), a target (`r_multiple`), a required `max_hold_days` and an optional `trail_atr`. A swing
-trade is held up to `max_hold_days` days and exits by the first of stop, target, trail or the time limit.
-The 5-active cap is per horizon (`routers/settings.py::_check_caps`); the 3-a-day and one-testing limits
-are shared across both.
-
-### Your own strategies
-
-The chat can do the same: `backend/chat/actions.py::action_tools` offers `propose_strategy`, which validates the
-spec and returns a card; Confirm runs `submit_strategy` itself, so every limit and the test are the form's.
-
-Lab → Strategies → **Mine** → **New strategy** composes a spec from the same blocks. Pick the **Horizon**
-(Intraday / Swing) first; Swing hides Short and asks for `Max hold (days)` and an optional
-`Trailing stop (× ATR)`. Rows carry an Intraday / Swing chip. The chat's `propose_strategy` lists both
-vocabularies and takes `"horizon": "swing"` in the spec. (The form reads
-`GET /strategies/vocabulary`, which returns `{intraday, swing}`, `backend/routers/settings.py::strategy_vocabulary`; the live preview is
-`describe_strategy`). `submit_strategy` validates it, stores it private to you (`owner_id`; the loader and
-the library show your strategies only to you, never to other users) as `testing` and starts its backtest
-(`backend/builder/draft.py::test_one`). Same three checks as the AI's drafts, so a pass is **active** for you
-and a fail is **rejected** with the first reason. Limits, shown as-is when hit:
-
-- "3 strategies a day: try again tomorrow." (IST day; a Re-test counts too)
-- "A strategy of yours is still being tested." (one at a time)
-- "You have 5 active swing strategies. Retire one first." (5 active at most per horizon; says "intraday" for those)
-
-The test uses the admin's Upstox year of 5-minute bars (the only history source; none yet leaves it
-`testing` as "waiting for market history" until the weekly run) but sizes trades with **your** account size,
-max invested and per-trade cap. The Deflated Sharpe counts only **your** earlier tried drafts, not the AI's.
-`retire_strategy` retires an active one for good; `retest_strategy` re-runs a rejected one as a new trial.
 
 ## Gates to real money
 
-A strategy switched live routes real orders only if all of these hold. Each is code, not policy.
+Each is code, not policy.
 
-1. **Backtest gate** — `backend/risk/backtest_gate.py`: a stored, dated backtest meeting the
-   criteria (recorded by `backend/risk/gate_backtest.py`, admin `POST /trading/backtests/{name}`).
-2. **Paper gate** — `backend/risk/paper_gate.py`: in that user's account, ≥ 20 trading days,
-   ≥ 30 trades, net profit after charges, profit factor ≥ 1.3, drawdown within 5% of account size.
-3. **Live toggle + ACTIVE broker session** for the `ai` role (engine) — checked in `launch_run`.
-4. **Option orders** only through a broker with `supports_options` (Kite, Upstox).
-
-Every run still runs every strategy on paper; the gates decide only where orders go.
+1. **Second tap on your own account** — every real order on `mine` (chat card, order ticket,
+   Telegram card) needs a one-time `confirm_token` (`backend/risk/live_confirm.py`, 60 s, bound to
+   the user and the order's terms).
+2. **The autopilot fence** on the AI account — `backend/autopilot/fence.py::check` (see below).
+   Its live mode needs a typed confirmation, and real orders need an ACTIVE `ai` broker session.
+3. **Option orders** only through a broker with `supports_options` (Kite, Upstox).
 
 ## Rails that hold every day
 
@@ -178,45 +70,14 @@ Every run still runs every strategy on paper; the gates decide only where orders
   positions, at most once a day. The one path that sends real orders without a per-trade
   tap; never yet run against a live account.
 
-## Long-term ideas (Portfolio → Needs you)
+## Exit alerts on app-placed trades (Portfolio → Needs you)
 
-Decided from the "Needs you" list on `/portfolio` (there is no Ideas tab since 2026-10-15; `/mine/ideas` redirects to `/portfolio`). Approving
-there never trades the AI account: fills go to paper or, on a second tap, to `mine`.
-
-
-- Made by the 4:00 PM IST scan (`backend/suggestions/scan.py::scan_universe`: ~400 days of
-  history through the same runner, armed only on the final session) and by material news
-  (`news_scan`, `source="news"`).
-- Stored by `SuggestionStore.create` with the sized order and the `{rule, ai, final}` breakdown;
-  `attach_theses` rescores once research has measured real sentiment.
-- Approve / reject is one atomic `find_one_and_update` gated on PENDING — double approval
-  is impossible. Approval is real money on `mine` (second tap), booked in `<user>:mine`.
-  The second tap is checked by the server: `approve-live` without a token only returns a
-  one-time `confirm_token` (`backend/risk/live_confirm.py::issue`, 60 s, bound to the user,
-  the proposal and its terms); the call that presents it places the order
-  (`routers/suggestions.py::approve_suggestion_live`). The same token guards chat, ticket and Telegram cards.
-  On the web the second tap shows a 60 s countdown; if it runs out, or the server refuses the token
-  (expired, used, order changed), the card goes back to its first tap with a short reason. Nothing is retried.
-  There is no paper approval: the AI account paper-trades proposals itself.
-- Expire after 3 days (`DEFAULT_TTL`). An equity SELL is proposed only against a held long.
-- At most 5 long-term proposals stay pending, the best by final score: after each scan the rest
-  expire as `outranked` (`scan.py::MAX_PENDING_LONGTERM`, `store.py::keep_best`), so theses are
-  written only for those. Each must already beat 3× its round-trip charges (`size_intents`).
-- **Ideas for the user's account come only from proven strategies**
-  (`risk/paper_gate.py::for_mine`: a passing backtest and a passing paper record on the AI
-  account). Portfolio → Overview, Today, the chat, portfolio picks and every proposal Telegram message read
-  through it, and approve-live refuses an unproven one with a 409. Until a strategy is proven the
-  AI paper-trades its ideas alone. A proposal the AI took stays PENDING with `ai_order` set, so
-  both accounts can act on the same idea.
-- Exits: the autopilot sells its own positions at the proposal's stop or target. On the user's
-  own account `suggestions/exits.py::check_exits` only **alerts** (every 15 min in session, once
-  per trade and reason) for app-placed longs in `<user>:mine`, and closes a trade as `sold` once
-  its stock has left the user's holdings. A swing proposal also exits after `max_hold_days` trading days and at
-  a trailing stop (highest close since entry − k × 14-day ATR, never lowered, kept as
-  `trail_stop`), by `exits.py::exit_reasons`, which the autopilot's exits share; the backtest
-  applies the same rules (`engine/backtest.py::run_backtest`), counting bars held rather than weekdays,
-  fills any position whose bar opens through its stop at that open, and checks the entry bar itself
-  (filled at its open) against the stop and target.
+The suggestions inbox is gone; its exit rules stay for trades still open. On the user's
+own account `suggestions/exits.py::check_exits` only **alerts** (every 15 min in session, once
+per trade and reason) for app-placed longs in `<user>:mine`, and closes a trade as `sold` once
+its stock has left the user's holdings. A swing trade also exits after `max_hold_days` trading
+days and at a trailing stop (highest close since entry − k × 14-day ATR, never lowered, kept as
+`trail_stop`), by `exits.py::exit_reasons`, which the autopilot's exits share.
 
 ## The autopilot (AI account)
 
@@ -229,40 +90,30 @@ its own daily-loss trip, the shared kill switch, Nifty 200 names, NSE equity, ma
 are never blocked, not even with the autopilot off. Risk-off halves the per-trade cap and refuses news entries; a high-impact
 event within 30 min refuses all entries; news entries stop at 3 a day. One switch, Off ·
 Paper · Live (Live needs a typed confirmation). On paper it fills in the AI paper book
-(`autopilot/service.py::book`), every trade marked `via="autopilot:<source>"` with `strategy`
-the proposal's; the fence counts only `via` trades and refuses a symbol another strategy holds
-there (one owner per position, as in the engine), and the engine's long-term exits skip them.
+(`autopilot/service.py::book`), every trade marked `via="autopilot:<source>"` with its
+`strategy`; the fence counts only `via` trades and refuses a symbol another strategy holds
+there (one owner per position), and the long-term exits skip them.
 Live fills go to their own `<user>:autopilot` book. `autopilot/service.py::check_exits` runs
-for anyone holding autopilot trades, on or off, and squares off intraday positions from 15:15. Live, it takes a stock proposal (morning pass
-or news) only when the proposal's strategy passed both gates, its latest backtest and its
-paper record (`risk/paper_gate.py::proven_strategies`). Paper takes them all, to build the
-record that decides what reaches the user. While the autopilot is on (paper or live), the 4 PM scan and the long-term pass run
-whatever their own switches say (`prefs.py::scan_enabled_users`, `engine/autorun.py::tick`): it
-trades the scan's proposals and acts in that pass, and used to sit idle with either off. Every order and refusal goes to
+for anyone holding autopilot trades, on or off, and squares off intraday positions from 15:15.
+Since 2026-11-02 its only entry source is the weekly rotation (`autopilot/rotation.py`); the
+fence still refuses an `engine` or `news` entry whose strategy has no passing `strategy_backtests`
+row (`fence.py::BACKTESTED_SOURCES`), though nothing sends one now. While the autopilot is on, the
+long-term pass runs even with `auto_paper_longterm` off (`engine/autorun.py::tick`). Every order and refusal goes to
 `autopilot_log` and Telegram with a Stop button. It also trades Picks (`source="picks"`, quietly;
 see Picks below).
 
-## The AI paper book: runs, books, learning
+## The AI paper book
 
-Under AI, one job per tab: **Overview** (the autopilot and its capital, what the engine is
-doing now, today net of charges, what it traded), **Activity** (every autopilot order and
-refusal), **Book** (the paper money over Today / Month / All time, net of charges, from closed
-trades), **Strategies** (which strategy is good enough, the track record, learning),
-**Settings** (the autopilot, the engine switches, the limits, each strategy's paper / live switch).
+Under AI, one job per tab: **Overview** (the autopilot and its capital, today net of charges,
+what it traded), **Activity** (every autopilot order and refusal), **Book** (the paper money over
+Today / Month / All time, net of charges, from closed trades), **Strategies** (each strategy's
+track record), **Settings** (the autopilot, the factor paper book switch, the limits).
 `compute_pnl` reports `costs` and `net` per period and `all_time`.
 
-
-- **Intraday runs** start only by hand. The daily automatic start was removed on 2026-11-03: the intraday strategies lost money after charges in every backtest.
 - **Two books** — every fill carries `venue` (`paper` / `live`); "paper" reads as "not live",
   so old rows never leak into the live book.
 - **Scorecard** — `backend/analytics.py::compute_scorecard`: net of charges, per day and per
   strategy, profit factor, win rate, max drawdown, NIFTY 50 over the same days.
-- **Learning loop** — `backend/learning/`: nightly, pause a strategy losing over ≥ 30 trades,
-  raise its strength floor, skip a losing regime (entries only). Monthly re-tune with a Deflated
-  Sharpe guard: daily-bar strategies on three years of yfinance closes, 5-minute ones on a year
-  from the admin's Upstox (or Kite) session (`backend/risk/gate_backtest.py::intraday_history`),
-  skipped when neither is logged in. The LLM may only *suggest* thresholds, which are tested like
-  any other variant. Shown under Lab → Strategies → What the engine learned.
 
 ## Portfolio (Portfolio → Holdings)
 
@@ -378,12 +229,11 @@ Lab › Forward (`/lab/forward`, admin) shows `backend/forward/scorecard.py::sco
 `backend/routers/forward.py::get_scorecard`: per source and name, scored decisions, mean excess over
 NIFTY net of charges, t, hit rate and calibration gap. A name is proven only at 100 scored, t of 2 or
 more and a calibration gap within 5 points; otherwise it reads "Unproven n/100". The same label shows
-on Picks setups, Lab strategy cards and ideas (`frontend/src/components/ForwardBadge.jsx`). It never
+on Picks setups and ideas (`frontend/src/components/ForwardBadge.jsx`). It never
 gates money; the "Disagrees" marker flags where the existing money gate says otherwise.
-Excess is net return minus NIFTY over the same window (plus NIFTY for a SELL, the short side). Engine
-(intraday) entries store NIFTY at decision time (`nifty_ref`, from the quotes loop's Redis key) and are
-scored from there to the close; without it the scorer falls back to the day's open, which lets the morning
-NIFTY move leak into excess. Option entries are not recorded. A suggestion is named after its strategy.
+Excess is net return minus NIFTY over the same window (plus NIFTY for a SELL, the short side). Sources
+still writing: Picks and portfolio review calls; they store NIFTY at decision time (`nifty_ref`). Old
+engine, suggestion and news rows stay and are still scored.
 The scorecard is cached for 60 seconds.
 
 Each pick also gets a `<setup>:long` row: the same entry held twice as long, scored on paper only (nothing trades it, no gate). It tests the retired RL sandbox's side finding that longer holds did better; a rule change waits until a `:long` row is proven and beats its base setup.

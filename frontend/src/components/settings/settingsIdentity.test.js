@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const files = [
   './Group.jsx', './Models.jsx', './Panel.jsx', './Notifications.jsx',
-  '../../pages/SettingsHome.jsx', '../../pages/Handbook.jsx', '../../pages/OptionChain.jsx',
+  '../../pages/SettingsHome.jsx', '../../pages/Handbook.jsx',
   '../../pages/LabRuns.jsx', '../../pages/LabForward.jsx',
 ];
 const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
@@ -16,7 +16,3 @@ for (const f of files) {
   });
 }
 
-test('accent fills use accent-ink', () => {
-  for (const f of ['../../pages/LabRuns.jsx', '../../pages/LabForward.jsx'])
-    assert.match(read(f), /text-\[var\(--accent-ink\)\]/);
-});

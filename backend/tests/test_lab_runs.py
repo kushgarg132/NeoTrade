@@ -66,24 +66,6 @@ async def test_record_failure_never_raises():
                                                window=W, fingerprint=None, folds=[], metrics={}) is None
 
 
-@pytest.mark.asyncio
-async def test_gate_run_record_failure_is_swallowed():
-    from backend.risk import gate_backtest
-
-    with patch.object(LabRunStore, "record", side_effect=RuntimeError("boom")):
-        await gate_backtest._record_run(AsyncMongoMockClient()["t"], "s", RESULT, 1e6, NOW)
-
-
-@pytest.mark.asyncio
-async def test_gate_backtest_records_an_engine_run():
-    from backend.risk import gate_backtest
-
-    db = AsyncMongoMockClient()["t"]
-    await gate_backtest._record_run(db, "s", RESULT, 1e6, NOW)
-    [run] = await LabRunStore(db).list(kind="engine", name="s")
-    assert run["metrics"]["trades"] == 0 and "summary" in run["metrics"] and run["fingerprint"] is None
-
-
 def test_every_image_built_from_backend_gets_the_commit_for_code_sha():
     """Reliability audit 2026-12-07, 1.5: the jobs image (nightly learning) was built without
     GIT_SHA, so every lab run stored code_sha 'unknown'."""

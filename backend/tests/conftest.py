@@ -22,7 +22,6 @@ import pytest
 
 
 def pytest_configure(config):
-    config.addinivalue_line("markers", "real_gate: run risk/paper_gate.proven_strategies for real")
     config.addinivalue_line("markers", "real_members: read forecast/members.py's committed index lists for real")
     config.addinivalue_line("markers", "real_lab: read the admin Lab switch (app_settings.lab_on) for real")
     config.addinivalue_line("markers", "real_news_gate: read accuracy.news_direction_trusted for real")
@@ -55,25 +54,6 @@ def _news_direction_trusted(request, monkeypatch):
         return True
 
     monkeypatch.setattr(accuracy, "news_direction_trusted", trusted)
-
-
-@pytest.fixture(autouse=True)
-def _every_strategy_proven(request, monkeypatch):
-    """Ideas reach the user's account only from strategies proven on the AI
-    account (paper_gate.for_mine). Tests about anything else see every idea;
-    tests of the gate itself are marked real_gate."""
-    if request.node.get_closest_marker("real_gate"):
-        return
-    from backend.risk import paper_gate
-
-    async def proven(db, user_id, names, account_size):
-        return set(names)
-
-    async def everything(db, user_id, proposals):
-        return proposals
-
-    monkeypatch.setattr(paper_gate, "proven_strategies", proven)
-    monkeypatch.setattr(paper_gate, "for_mine", everything)
 
 
 @pytest.fixture(autouse=True)

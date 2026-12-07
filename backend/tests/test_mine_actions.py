@@ -205,7 +205,7 @@ def test_postclose_text_lists_top_actions():
     text = digest.postclose_text(None, {"mine": 0.0, "ai": 0.0}, [], acts)
     assert "Needs you (4)" in text and "A hit your stop" in text and "B: &lt;cuts&gt; guidance" in text
     assert "C results" in text and "D goes ex-dividend" not in text
-    assert "A hit your stop" in digest.premarket_text(None, {}, 0, {}, None, acts)
+    assert "A hit your stop" in digest.premarket_text(None, {}, {}, None, acts)
 
 
 async def test_verdict_to_sell_carries_a_sell_ticket_and_bad_news_its_url(db):

@@ -9,7 +9,7 @@ from typing import Optional
 from backend.core.clock import aware
 from backend.engine.session import IST
 
-RANK = {"stop_hit": 10, "idea_exit": 15, "target_hit": 20, "verdict_worse": 30, "bad_news": 40, "idea": 45,
+RANK = {"stop_hit": 10, "idea_exit": 15, "target_hit": 20, "verdict_worse": 30, "bad_news": 40,
         "review_due": 50, "results_soon": 60, "overweight": 70, "ltcg_soon": 80, "harvest": 85,
         "ex_dividend": 90, "add": 95}
 VERDICT_KINDS = {"verdict_worse", "add"}
@@ -18,23 +18,11 @@ EVENT_DAYS = 7
 LTCG_DAYS = 30
 SNOOZE_DAYS = 7
 ALERT_TTL = 30 * 86_400  # seconds a stop/target alert is not repeated
-PENDING_IDEAS = {"status": "PENDING", "mode": "LONGTERM"}  # what Decisions lists
 
 
 def _action(kind: str, symbol: str, key, title: str, detail: str, at: datetime, action: dict) -> dict:
     return {"id": f"{kind}:{symbol}:{key}", "kind": kind, "symbol": symbol, "title": title, "detail": detail,
             "rank": RANK[kind], "at": at, "action": action}
-
-
-async def ideas(db, user_id: str) -> list[dict]:
-    """Pending ideas for the user's own account: proven strategies only."""
-    from backend.risk.paper_gate import for_mine
-    from backend.suggestions.notify import is_admin
-
-    if not await is_admin(db, user_id):  # engine ideas are admin-only (audit W1)
-        return []
-    return await for_mine(db, user_id, await db["suggestions"].find(
-        PENDING_IDEAS | {"user_id": user_id}).to_list(length=200))
 
 
 def _levels(held: dict[str, float], theses: dict[str, dict], marks: dict[str, float], now: datetime) -> list[dict]:
@@ -128,12 +116,6 @@ async def build(db, user_id: str, now: datetime, show_verdicts: bool) -> list[di
                                "Negative news in the last 36 hours.", n.get("published_at") or now,
                                {"type": "stock", "url": n.get("url"), "news_id": n.get("id"),
                                 "impacts": n.get("impacts") or []}))
-
-    for i in await ideas(db, user_id):
-        conviction = (i.get("score") or {}).get("final")
-        out.append(_action("idea", i["symbol"], i["id"], f"{i.get('side', '')} {i.get('quantity') or 0:g} {i['symbol']}",
-                           "Proven idea" + (f" · conviction {conviction:.2f}" if conviction is not None else ""),
-                           aware(i.get("created_at")) or now, {"type": "idea", "suggestion_id": i["id"]}))
 
     for s, t in theses.items():
         if s in held and t.get("review_by") and t["review_by"] <= day:

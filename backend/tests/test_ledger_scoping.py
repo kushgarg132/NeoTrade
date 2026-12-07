@@ -14,7 +14,6 @@ from mongomock_motor import AsyncMongoMockClient
 
 from backend.core.models import Fill, Order, Position, Side
 from backend.engine.persistence import LedgerStore
-from backend.runs import RunStore
 
 
 @pytest.fixture
@@ -107,55 +106,7 @@ async def test_get_orders_is_scoped_and_newest_first(mongo):
 
 
 # ---------------------------------------------------------------------------
-# RunStore -- runs must survive a process restart, unlike the in-memory _RUNS
 # ---------------------------------------------------------------------------
-
-@pytest.mark.asyncio
-async def test_run_lifecycle_is_persisted(mongo):
-    runs = RunStore(mongo)
-    await runs.create(run_id="r1", user_id="alice", mode="LONGTERM", universe=["RELIANCE"], params={})
-
-    active = await runs.list_active("alice")
-    assert [r["run_id"] for r in active] == ["r1"]
-
-    await runs.mark_stopped("r1")
-    assert await runs.list_active("alice") == []
-
-
-@pytest.mark.asyncio
-async def test_runs_are_isolated_per_user(mongo):
-    runs = RunStore(mongo)
-    await runs.create(run_id="r1", user_id="alice", mode="LONGTERM", universe=[], params={})
-    await runs.create(run_id="r2", user_id="bob", mode="INTRADAY", universe=[], params={})
-
-    assert [r["run_id"] for r in await runs.list_active("bob")] == ["r2"]
-
-
-@pytest.mark.asyncio
-async def test_orphaned_runs_are_closed_on_startup(mongo):
-    """_RUNS is a process-global dict of asyncio.Tasks; a restart loses every
-    task but left the Mongo row saying RUNNING forever."""
-    runs = RunStore(mongo)
-    await runs.create(run_id="r1", user_id="alice", mode="LONGTERM", universe=[], params={})
-
-    closed = await runs.close_orphaned()
-
-    assert closed == 1
-    assert await runs.list_active("alice") == []
-    assert (await mongo["trading_runs"].find_one({"run_id": "r1"}))["error"] == "orphaned by restart"
-
-
-@pytest.mark.asyncio
-async def test_mark_error_records_the_reason(mongo):
-    runs = RunStore(mongo)
-    await runs.create(run_id="r1", user_id="alice", mode="LONGTERM", universe=[], params={})
-
-    await runs.mark_error("r1", "feed exploded")
-
-    doc = await mongo["trading_runs"].find_one({"run_id": "r1"})
-    assert doc["status"] == "ERROR"
-    assert doc["error"] == "feed exploded"
-
 
 def test_asyncio_run_still_works_for_sync_callers(mongo):
     """Guards the sync-fixture style used by backend/tests/test_trading_router.py."""

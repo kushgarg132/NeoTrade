@@ -1,7 +1,7 @@
 import { AUTH_TOKEN_STORAGE_KEY, refreshAccessToken, clearGetCache } from '../utils/api';
 
 // Events that change what some GET returns: one clears the GET cache (utils/getCache.js).
-const LIVE_TOPICS = new Set(['trades', 'pnl', 'suggestions', 'news', 'guardrails']);
+const LIVE_TOPICS = new Set(['trades', 'pnl', 'news', 'guardrails']);
 
 /**
  * Cheap client-side peek at a JWT's own `exp` claim -- no signature check,

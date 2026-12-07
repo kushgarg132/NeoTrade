@@ -122,50 +122,21 @@ async def _closes(symbols: list[str]) -> dict[str, float]:
     return await asyncio.to_thread(_closes_sync, symbols)
 
 
-PRESELECT = 5  # AI picks pre-ticked under the conviction rule
-
-
 async def _candidate_symbols(user: User, held: set[str]) -> list[tuple[str, str, Optional[float]]]:
-    """(symbol, source, score): the user's watchlist, then -- where verdicts
-    are visible -- open, unexpired AI longterm BUY picks, best score first."""
+    """(symbol, source, score): the user's watchlist names not already held."""
     watch = await db.db["watchlist"].find_one({"user_id": user.id}) or {}
-    found = [(s, "watchlist", None) for s in dict.fromkeys(watch.get("symbols") or []) if s not in held]
-    if await verdicts_visible_to(user):
-        from datetime import datetime, timezone
-
-        now = datetime.now(timezone.utc)
-        cursor = db.db["suggestions"].find(
-            {"user_id": user.id, "status": "PENDING", "mode": "LONGTERM", "side": "BUY",
-             "$or": [{"expires_at": None}, {"expires_at": {"$exists": False}}, {"expires_at": {"$gt": now}}]},
-            {"symbol": 1, "score": 1, "strategy": 1, "status": 1, "mode": 1})
-        from backend.risk.paper_gate import for_mine
-        picks: dict[str, float] = {}
-        for doc in await for_mine(db.db, user.id, await cursor.to_list(length=200)):
-            symbol, score = doc.get("symbol"), (doc.get("score") or {}).get("final")
-            if symbol and symbol not in held and (symbol not in picks or (score or 0) > picks[symbol]):
-                picks[symbol] = score or 0.0
-        # A name both watched and picked is the AI's pick: it keeps its score.
-        found = [c for c in found if c[0] not in picks]
-        found += [(s, "ai", score) for s, score in sorted(picks.items(), key=lambda kv: -kv[1])]
-    return found
+    return [(s, "watchlist", None) for s in dict.fromkeys(watch.get("symbols") or []) if s not in held]
 
 
 @router.get("/rebalance/candidates")
 async def rebalance_candidates(user: User = Depends(get_current_user)):
-    """Names the user may bring into a rebalance: their watchlist, plus open
-    AI longterm picks where verdicts are visible (the SEBI gate above)."""
+    """Names the user may bring into a rebalance: their watchlist."""
     snapshot = await latest_snapshot(db.db, user.id)
     held = {r["symbol"] for r in (snapshot or {}).get("holdings", [])}
-    symbols = [c for c in await _candidate_symbols(user, held)]
+    symbols = await _candidate_symbols(user, held)
     prices = await _closes([s for s, _, _ in symbols])
-    out, picked = [], 0
-    for symbol, source, score in symbols:
-        if symbol not in prices:
-            continue
-        preselect = source == "ai" and picked < PRESELECT
-        picked += preselect
-        out.append({"symbol": symbol, "price": prices[symbol], "source": source, "score": score, "preselect": preselect})
-    return out
+    return [{"symbol": s, "price": prices[s], "source": source, "score": score}
+            for s, source, score in symbols if s in prices]
 
 
 async def _prepare(request: RebalanceRequest, user: User) -> dict:

@@ -4,9 +4,9 @@ import { readFileSync } from 'node:fs';
 
 const rd = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const doc = rd('./Doc.jsx');
-const files = { Doc: doc, Strategies: rd('../../pages/Strategies.jsx') };
+const files = { Doc: doc };
 
-test('Strategies and Doc carry no legacy identity classes', () => {
+test('Doc carries no legacy identity classes', () => {
   for (const [n, s] of Object.entries(files)) {
     for (const bad of ['rounded-[16px]', 'border-dashed', '-wash)', 'shadow-sm', 'bg-[var(--accent)] text-[var(--surface)]'])
       assert.ok(!s.includes(bad), `${n} still has ${bad}`);

@@ -2,13 +2,11 @@
 
 During the session it closes approved long-term positions at their stop or target every 15 minutes
 (backend/suggestions/exits.py), from 09:20 rebalances the factor portfolio on paper once a month
-(backend/factor/paper.py) and sends the morning digest of proposals waiting for the user, re-running
-the scan first if the 16:00 pass was missed. It also trades the weekly rotation on the AI account, sends
-the pre-market digest and login reminders, and writes holding notes. Long-term ideas come from the
-history-backed scan (backend/suggestions/scan.py, daily at 16:00 in backend/scheduler.py).
+(backend/factor/paper.py), and re-runs the 16:00 daily pass if it was missed. It also trades the weekly
+rotation on the AI account, sends the pre-market digest and login reminders, and writes holding notes.
 
-An intraday run starts only by hand (backend/routers/trading.py). The automatic daily run was removed
-on 2026-11-03: the intraday strategies lost money after charges in every backtest.
+The strategy engine (intraday runs, long-term proposals) was deleted on 2026-12-07: no strategy showed
+an edge after charges (docs/audits/2026-12-07-reliability-audit.md).
 """
 
 import asyncio
@@ -22,7 +20,6 @@ from backend.core.market_calendar import is_trading_day, previous_trading_day
 from backend.core.clock import SystemClock
 from backend.engine.session import IST
 from backend.prefs import PrefsStore
-from backend.runs import RunStore
 from backend.system.jobs import mark
 
 logger = logging.getLogger(__name__)
@@ -50,14 +47,9 @@ def near_session(now: datetime, lead: timedelta = timedelta(minutes=45)) -> bool
 async def tick(db, redis, now: Optional[datetime] = None) -> dict:
     """One pass. Returns what it did, for logs and tests."""
     now = now or SystemClock().now()
-    runs = RunStore(db)
     done: dict = {}
     if redis is None:
         return done
-    # A worker that died leaves its runs RUNNING until its alive key expires,
-    # which can be after the startup sweep: sweep here too, or one dead run
-    # blocks every new start for the day (one run per mode).
-    await runs.close_orphaned(redis)
 
     try:
         await _login_reminders(db, redis, now)
@@ -83,7 +75,7 @@ async def tick(db, redis, now: Optional[datetime] = None) -> dict:
     if not in_session(now):
         return done
 
-    # The autopilot acts in this pass (09:20 proposals, its exits), so it
+    # The autopilot acts in this pass (09:20 rotation, its exits), so it
     # keeps the pass running even with the long-term switch off -- and with
     # both off while it still holds something, so its exits still run.
     users = {doc["user_id"] for doc in await db["user_prefs"].find(
@@ -99,7 +91,7 @@ async def tick(db, redis, now: Optional[datetime] = None) -> dict:
             logger.exception("long-term pass failed for %s: %s", user_id, exc)
 
     # The owner's own stop / target on a holding: a step of its own, not the
-    # long-term pass (that would start a factor book and morning ideas).
+    # long-term pass (that would start a factor book).
     for user_id in sorted(await db["holding_theses"].distinct(
             "user_id", {"$or": [{"stop": {"$gt": 0}}, {"target": {"$gt": 0}}]})):
         try:
@@ -130,14 +122,12 @@ async def _level_pass(db, redis, user_id: str, now: datetime) -> None:
 
 async def _longterm_pass(db, redis, user_id: str, now: datetime) -> bool:
     """Exit checks once per EXIT_CHECK_MINUTES bucket, and once a day from
-    MORNING the catch-up scan + digest. Redis SET NX makes each happen on
+    MORNING the missed-pass catch-up, factor rebalance and rotation plan. Redis SET NX makes each happen on
     one worker only. Returns whether this worker did anything."""
-    from backend import scheduler
     from backend.scheduler import LAST_PASS_KEY
     from backend.suggestions.exits import check_exits
     from backend import alerts
-    from backend.suggestions.notify import exit_line, proposals_text
-    from backend.suggestions.store import SuggestionStore
+    from backend.suggestions.notify import exit_line
 
     local = now.astimezone(IST)
     day = local.date().isoformat()
@@ -167,11 +157,9 @@ async def _longterm_pass(db, redis, user_id: str, now: datetime) -> bool:
         last_pass = last_pass.decode() if isinstance(last_pass, bytes) else last_pass
         missed = previous_trading_day(local.date())
         if last_pass is None or last_pass < missed.isoformat():
-            # The whole pass, not just the scan: learning, plan replays, the
-            # re-tune and the data check are lost too when a deploy kills 16:00.
-            # Under the daily lock, so other users' morning passes skip it. In
-            # the background: inline it held this tick ~7 minutes, the auto-run
-            # key lapsed and the other worker started a second intraday run.
+            # The data checks and outcome jobs are lost when a deploy kills 16:00.
+            # Under the daily lock, so other users' morning passes skip it; in
+            # the background, so it never holds this tick.
             logger.info("16:00 pass missed (last pass %s); catching up for %s", last_pass, missed)
             asyncio.create_task(_catch_up(db, redis, missed))
         # The factor portfolio is the automatic long-term strategy: rebalanced
@@ -186,16 +174,6 @@ async def _longterm_pass(db, redis, user_id: str, now: datetime) -> bool:
                 logger.exception("factor rebalance failed for %s: %s", user_id, exc)
         # The AI account's only entries: the weekly rotation (backend/autopilot/rotation.py).
         await _rotation(db, redis, user_id, now, morning=True)
-        # Per-symbol proposals have no backtest evidence: they wait for the user.
-        store = SuggestionStore(db)
-        await store.expire_stale(now=now)
-        pending = await store.list(user_id, mode="LONGTERM", status="PENDING", limit=100)
-        from backend.risk.paper_gate import for_mine
-        pending = await for_mine(db, user_id, pending)
-        if pending:
-            pending.sort(key=lambda s: s["expires_at"])
-            title, lines = alerts.split(proposals_text(pending, f"Good morning: {len(pending)} idea(s) for your account, from strategies proven on the AI account"))
-            await alerts.alert(db, user_id, "ideas", title, lines)
     return did
 
 

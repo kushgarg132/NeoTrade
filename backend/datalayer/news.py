@@ -39,10 +39,11 @@ from backend.datalayer.prices import priority_symbols
 from backend.llm import llm_failed, llm_service
 from backend.marks import QUOTE_KEY
 from backend.prompts import prompt_id, render
-from backend.strategies.longterm.analyst_verdict import MATERIALITY_THRESHOLD
 
 logger = logging.getLogger(__name__)
 
+# Impact (1-10) at or above which an item is material: alerts, catalysts, "what moved".
+MATERIALITY_THRESHOLD = 6
 COLLECTION = "news_items"
 NEW, TRIAGED, SCORED, IRRELEVANT, FAILED, STALE = "NEW", "TRIAGED", "SCORED", "IRRELEVANT", "FAILED", "STALE"
 DEAD = "DEAD"  # FAILED after every retry: never tried again

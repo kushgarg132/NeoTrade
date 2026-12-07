@@ -36,16 +36,12 @@ _CORE_TOOLS = {"get_portfolio", "query_my_data", "search_news", "price_summary",
 _INTENT_TOOLS = (
     (re.compile(r"journal|habit|trades?\b|p&l|pnl|mistake|revenge", re.I), {"get_journal"}),
     (re.compile(r"paper|engine|autopilot|\brun\b|rotation|ai account", re.I), {"get_paper"}),
-    (re.compile(r"proposal|pending|decision|idea|suggestion|approve|decline", re.I), {"get_decisions"}),
     (re.compile(r"limit|guardrail|kill.?switch|cap\b", re.I), {"get_limits"}),
-    (re.compile(r"learn|what.*(engine|ai).*(found|changed)", re.I), {"get_learning"}),
-    (re.compile(r"strateg", re.I), {"get_strategy_library", "get_built_strategies"}),
     (re.compile(r"index|nifty|sensex|bank nifty|\^NSE", re.I), {"explain_index"}),
     (re.compile(r"history|chart|trend|since|year|month", re.I), {"fetch_price_history_tool"}),
     (re.compile(r"chart|graph|plot|draw|image|picture|visual", re.I), {"make_chart", "generate_image"}),
 )
-_PAGE_TOOLS = (("journal", {"get_journal"}), ("ai", {"get_paper", "get_decisions"}), ("pick", {"get_decisions"}),
-               ("strateg", {"get_strategy_library", "get_built_strategies"}), ("lab", {"get_learning"}))
+_PAGE_TOOLS = (("journal", {"get_journal"}), ("ai", {"get_paper"}))
 # Any of these, in the message or the last exchange ("yes, do it"), brings the propose_ tools.
 _ACTION_WORDS = re.compile(
     r"\b(buy|sell|order|exit|cancel|modify|approve|decline|reject|stop|start|set|change|raise|lower|increase|reduce|"
@@ -68,16 +64,14 @@ def pick_tools(tools: list, message: str, history: list, page: str) -> list:
 
 TOOL_LABELS = {
     "get_portfolio": "Reading your portfolio", "get_journal": "Reading your journal",
-    "get_paper": "Checking the paper engine", "get_decisions": "Reading your proposals",
+    "get_paper": "Checking the AI account",
     "get_limits": "Reading your limits", "explain_index": "Explaining the index",
     "query_my_data": "Looking through your data", "propose_memory": "Preparing a memory",
-    "propose_approve": "Preparing an approval", "propose_decline": "Preparing a decline",
-    "propose_paper_run": "Preparing a paper-run change", "propose_setting": "Preparing a settings change",
+    "propose_setting": "Preparing a settings change",
     "propose_order": "Preparing an order", "propose_exit": "Preparing an exit",
     "propose_cancel_order": "Preparing a cancellation", "propose_modify_order": "Preparing an order change",
-    "propose_stop_loss": "Preparing a stop-loss", "propose_strategy": "Preparing a strategy",
-    "get_learning": "Reading what the engine learned", "get_strategy_library": "Reading the strategy library",
-    "get_built_strategies": "Reading your strategies", "search_news": "Searching the news",
+    "propose_stop_loss": "Preparing a stop-loss",
+    "search_news": "Searching the news",
     "get_market_backdrop": "Reading the market backdrop", "fetch_stock_info_tool": "Looking up the company",
     "fetch_price_history_tool": "Reading the price history", "resolve_symbol_tool": "Finding the symbol",
     "make_chart": "Drawing a chart", "generate_image": "Generating an image",

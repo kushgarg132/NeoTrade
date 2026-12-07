@@ -95,26 +95,11 @@ async def _propose(db, tool, args, user="alice"):
 
 async def test_proposing_changes_nothing(env):
     db = env["db"]
-    await _propose(db, "propose_approve", {"suggestion_id": "s-alice", "live": True})
-    await _propose(db, "propose_decline", {"suggestion_id": "s-alice"})
     await _propose(db, "propose_setting", {"name": "daily_loss_limit", "value": 5000})
     await _propose(db, "propose_order", {"symbol": "INFY", "side": "BUY", "quantity": 10, "venue": "live"})
-    assert (await db["suggestions"].find_one({"id": "s-alice"}))["status"] == "PENDING"
     assert (await PrefsStore(db).get("alice"))["daily_loss_limit"] == 1000.0
     assert env["broker"].placed == []
     assert await db["paper_orders"].count_documents({}) == 0
-
-
-async def test_there_is_no_paper_approval(env):
-    out = await _tools(env["db"])["propose_approve"].ainvoke({"suggestion_id": "s-alice"})
-    assert not out.startswith("ACTION_CARD:") and "paper-trades proposals itself" in out
-
-
-async def test_propose_refuses_unknown_or_others_suggestion(env):
-    db = env["db"]
-    out = await _tools(db)["propose_approve"].ainvoke({"suggestion_id": "s-bob"})
-    assert not out.startswith("ACTION_CARD:")
-    assert await db["chat_actions"].count_documents({}) == 0
 
 
 @pytest.mark.parametrize("args", [
@@ -406,22 +391,6 @@ async def test_live_limit_rejected_is_not_reported_resting(env, monkeypatch, sta
     assert "Resting" not in done["result"]
 
 
-async def test_equity_approve_card_live_reaches_mine(env, monkeypatch):
-    from backend.routers import suggestions as routes
-
-    async def mine(user_id):
-        return env["broker"]
-
-    monkeypatch.setattr(routes, "_mine_broker", mine)
-    monkeypatch.setattr(routes, "_now", lambda: OPEN)
-    monkeypatch.setattr(routes, "db", type("_Db", (), {"db": env["db"], "redis": None})())
-    card = await _propose(env["db"], "propose_approve", {"suggestion_id": "s-alice", "live": True})
-    assert card["needs_second_tap"] is True
-    done = await confirm_twice(env["db"], "alice", card["id"])
-    assert done["status"] == "CONFIRMED"
-    assert env["broker"].placed[0].symbol == "INFY"
-
-
 async def test_pending_cards_are_the_callers_unexpired_proposals(env, monkeypatch):
     from backend.auth.dependency import get_current_user
     from backend.routers import chat_actions
@@ -478,78 +447,6 @@ async def test_modify_cannot_add_shares_after_the_kill_switch_trips(env):
 
 async def test_modify_within_limits_passes(env):
     await actions._modify_checks(env["db"], "alice", _OrdersBroker(), {"order_id": "B9", "quantity": 10, "price": 1490.0})
-
-
-STRATEGY = {"setup": {"orb_break": {"range_minutes": 15}}, "filters": {}, "side": "long",
-            "stop": {"setup_bar": True}, "target": {"r_multiple": 2.0}}
-
-
-@pytest.fixture
-def strategy_env(env, monkeypatch):
-    """The confirm path calls the form's own handler, which reads the app-wide db and Redis."""
-    from unittest.mock import AsyncMock
-
-    from backend.builder import draft
-    from backend.database import db as database
-    from backend.tests.test_user_strategies_api import CountingRedis
-
-    monkeypatch.setattr(database, "db", env["db"])
-    monkeypatch.setattr(database, "redis", CountingRedis())
-    spawn = AsyncMock()
-    monkeypatch.setattr(draft, "spawn_test", spawn)
-    return env["db"], spawn
-
-
-async def test_strategy_card_creates_nothing_until_confirmed(strategy_env):
-    db, spawn = strategy_env
-    card = await _propose(db, "propose_strategy", {"name": "ORB 15", "thesis": "breakouts run", "spec": STRATEGY})
-    assert card["kind"] == "strategy" and "first 15-minute range" in card["summary"]
-    assert await db["built_strategies"].count_documents({}) == 0
-
-    result = await confirm(db, None, None, "alice", card["id"])
-    assert result["status"] == "CONFIRMED" and "ORB 15" in result["result"]
-    doc = await db["built_strategies"].find_one({"owner_id": "alice"})
-    assert doc["status"] == "testing" and doc["name"] == "ORB 15"
-    spawn.assert_awaited_once_with(doc["slug"])
-
-
-async def test_chat_swing_strategy_card(strategy_env):
-    db, spawn = strategy_env
-    swing = {"horizon": "swing", "setup": {"breakout_n": {"days": 20}}, "filters": {}, "side": "long",
-             "stop": {"swing_low": True}, "target": {"r_multiple": 2.0}, "max_hold_days": {"days": 10}}
-    card = await _propose(db, "propose_strategy", {"name": "Swing 20", "thesis": "", "spec": swing})
-    assert card["kind"] == "strategy" and "10" in card["summary"]
-    assert (await confirm(db, None, None, "alice", card["id"]))["status"] == "CONFIRMED"
-    doc = await db["built_strategies"].find_one({"owner_id": "alice"})
-    assert doc["spec"]["horizon"] == "swing" and doc["status"] == "testing"
-    spec = actions._strategy_vocabulary()
-    assert "SWING" in spec and "max_hold_days" in spec and "breakout_n" in spec
-
-
-async def test_strategy_proposal_returns_the_refusal(strategy_env):
-    db, _ = strategy_env
-    no_stop = {k: v for k, v in STRATEGY.items() if k != "stop"}
-    out = await _tools(db)["propose_strategy"].ainvoke({"name": "x", "thesis": "", "spec": no_stop})
-    assert out.startswith("Refused:") and "stop" in out
-    out = await _tools(db)["propose_strategy"].ainvoke({"name": " ", "thesis": "", "spec": STRATEGY})
-    assert not out.startswith("ACTION_CARD:")
-
-
-async def test_strategy_confirm_applies_the_form_limits(strategy_env):
-    db, spawn = strategy_env
-    await db["built_strategies"].insert_one({"slug": "busy", "owner_id": "alice", "status": "testing", "spec": {}})
-    card = await _propose(db, "propose_strategy", {"name": "ORB 15", "thesis": "", "spec": STRATEGY})
-    with pytest.raises(ActionRefused, match="still being tested"):
-        await confirm(db, None, None, "alice", card["id"])
-    spawn.assert_not_awaited()
-
-
-async def test_other_user_cannot_confirm_a_strategy_card(strategy_env):
-    db, spawn = strategy_env
-    card = await _propose(db, "propose_strategy", {"name": "ORB 15", "thesis": "", "spec": STRATEGY})
-    with pytest.raises(ActionRefused):
-        await confirm(db, None, None, "bob", card["id"])
-    assert await db["built_strategies"].count_documents({}) == 0
 
 
 async def test_redeem_codes_for_each_refusal_kind():
@@ -614,7 +511,3 @@ async def test_confirm_route_carries_the_refusal_code(env, monkeypatch):
     assert env["broker"].placed == []
 
 
-async def test_non_admin_cannot_approve_an_idea(env):
-    out = await _tools(env["db"], "bob")["propose_approve"].ainvoke({"suggestion_id": "s-bob", "live": True})
-    assert "not available" in out
-    assert (await env["db"]["suggestions"].find_one({"id": "s-bob"}))["status"] == "PENDING"

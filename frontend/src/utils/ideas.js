@@ -1,34 +1,10 @@
-// One view model for the Ideas screens: a stored suggestion or a Picks row.
-import { strategyName } from './library.js';
+// One view model for the Ideas screens: a Picks row.
 import { badNewsSince, resultsFlag } from './news.js';
 
 /** Route id: `s-<suggestionId>` or `p-<pickId>` (pick ids hold colons, so only the first dash splits). */
 export const parseIdeaId = (id) => {
   const m = /^([sp])-(.+)$/.exec(id || '');
   return m ? { kind: m[1], key: m[2] } : null;
-};
-
-/** The suggestion's composite score ({rule, ai, final}, 0-1): the rules' part and what the AI added on top. */
-export const confidence = (score) => (score && typeof score.final === 'number'
-  ? { final: score.final, rule: score.rule ?? null, ai: score.rule != null ? score.final - score.rule : null }
-  : null);
-
-export const ideaFromSuggestion = (s) => {
-  const entry = s.entry_ref;
-  const risk = s.stop != null && entry != null ? Math.abs(entry - s.stop) * s.quantity : null;
-  const gain = s.target != null && entry ? (s.target - entry) / entry : null;
-  return {
-    id: `s-${s.id}`, kind: 's', symbol: s.symbol, side: s.side,
-    setup: strategyName(s.strategy) || 'Idea', horizon: s.max_hold_days ?? null,
-    headline: gain == null ? null : { label: 'to target', value: s.side === 'SELL' ? -gain : gain },
-    badge: s.strategy ? { source: 'suggestion', name: s.strategy } : null,
-    entry, stop: s.stop ?? null, target: s.target ?? null,
-    qty: s.quantity, notional: s.notional ?? (entry ? entry * s.quantity : null), risk,
-    reasons: (s.reason_codes || []).map(strategyName), thesis: s.ai_thesis || null, createdAt: s.created_at || null, why: null,
-    range: null, pUp: null, pBeat: null, pastN: null, oosExcess: null, oosN: null, decided: s.status !== 'PENDING',
-    status: s.status, strategy: s.strategy || null, score: confidence(s.score),
-    toStop: s.stop != null && entry ? -Math.abs(entry - s.stop) / entry : null,
-  };
 };
 
 /** "20 Nov" from a date-only string (IST date, so pin to UTC and never shift it). */

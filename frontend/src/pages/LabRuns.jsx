@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import SettingsPage from './SettingsPage';
 import Card from '../components/ui/Card';
 import Badge from '../components/ui/Badge';
@@ -68,8 +67,7 @@ const LabRuns = () => {
           {runs && runs.length === 0 && (
             <Empty
               title="No runs recorded yet"
-              body="A run is saved each time a backtest, retune or factor study finishes in the Lab."
-              action={<Link to="/settings/lab/strategies" className="inline-flex items-center min-h-11 px-4 rounded-[12px] bg-[var(--accent)] text-[var(--accent-ink)] text-[15px] font-semibold">Open Strategies</Link>}
+              body="A run is saved each time a factor study or Picks study finishes."
             />
           )}
           {runs && runs.length > 0 && (

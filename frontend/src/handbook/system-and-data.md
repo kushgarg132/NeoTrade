@@ -29,8 +29,6 @@ Two uvicorn workers serve the API, so nothing important lives in one process:
   hear `trades`/`positions`; `autopilot` and `portfolio` fire on each autopilot log row and new
   holdings snapshot. Pages re-fetch through `frontend/src/hooks/useStream.js::useRefetchOn`;
   the watchlist reads `prices:<symbol>` ticks from the pump.
-- Each worker writes `worker:alive:<boot id>` every few seconds (`backend/runs.py`); a run
-  whose worker stopped beating is marked orphaned, not left RUNNING.
 - The daily pass takes `scheduler:daily_lock` and records `scheduler:last_pass`, so it runs once.
 - Each worker keeps its own small caches (gateway usage, status, quote reads); they are
   per-process on purpose and short-lived.
@@ -62,8 +60,7 @@ fall back to another account.
 | Need | Source | Fallback |
 |---|---|---|
 | Live quotes | Redis `quote:<SYM>` written by ingest `quotes` (held + watched every ~15 s in session, Nifty 200 every 5 min) | yfinance fetch, written back |
-| Prices that place real orders | always fetched live at confirm time (`routers/suggestions._live_mark_price`, `chat/actions._mark_price`) | none — no guessed price |
-| Intraday bars for a run | broker stream (Kite / Upstox) | `CandlePollingFeed`: yfinance 5-min candles, ~15 min late |
+| Prices that place real orders | always fetched live at confirm time (`chat/actions._mark_price`) | none — no guessed price |
 | Daily bars | Mongo `daily_bars` (ingest `bars`, after 3:45 PM IST; Nifty 200, scan lists, held, watched; history from 2009 on, stocks and `^NSEI` alike, Yahoo for the deep part re-downloaded weekly in chunks of 50 by `backend/datalayer/bars.py::loop`). Recent stocks from the admin's Upstox/Kite session when up (Yahoo misdates some splits), Yahoo for the rest and for any broker series missing the latest session (Upstox serves today's daily bar only the next day) | yfinance for intraday intervals, uncovered symbols, stale (> 4 days) or longer periods |
 | Fundamentals | `fundamentals` collection (ingest daily) | yfinance |
 | Indices, crude, gold, FX, US 10Y | Redis `macro:<ticker>` (ingest `macro`, 60 s) + `macro_series` | yfinance |
@@ -78,16 +75,19 @@ The store holds completed bars only, so during the session the newest daily bar 
 
 **Mongo — per user** (every document carries `user_id`):
 `paper_orders`, `paper_fills`, `paper_positions`, `paper_trades` (ledger `user_id` = the AI paper book, `<user>:autopilot`, `<user>:mine`),
-`live_orders`, `suggestions`, `user_prefs`, `trading_runs`, `watchlist`, `journal_trades`,
+`live_orders`, `user_prefs`, `watchlist`, `journal_trades`,
 `journal_notes`, `journal_opens`, `portfolio_snapshots`, `guardrail_events`, `chat_actions`,
-`user_profiles`, `learning_state`, `learning_changes`, `factor_books`,
+`user_profiles`, `factor_books`,
 `broker_credentials` (encrypted), `alert_channels` (encrypted bot tokens), `refresh_tokens` (hashed).
 
 **Mongo — shared reference data:** `users`, `instruments`, `instrument_meta`,
 `instrument_sectors`, `daily_bars`, `fundamentals`, `stock_health`, `macro_series`,
-`econ_calendar`, `news_items`, `news_outcomes`, `strategy_backtests`,
-`strategy_retunes`, `strategy_hypotheses`, `retune_runs`, `app_settings`,
+`econ_calendar`, `news_items`, `news_outcomes`, `strategy_backtests`, `app_settings`,
 `backlog` (the Future page).
+
+**Mongo — kept from the deleted engine (2026-12-07), read only:** `suggestions` (open trades' exit
+levels), `learning_state` (the autopilot fence's frozen `paused` list), `trading_runs`,
+`learning_changes`, `strategy_retunes`, `strategy_hypotheses`, `built_strategies`.
 
 **Redis key families:**
 
@@ -95,7 +95,7 @@ The store holds completed bars only, so during the session the newest daily bar 
 |---|---|
 | `broker:<user>:<broker>:access_token` | broker sessions |
 | `quote:`, `macro:`, `bars:` | price caches from ingest |
-| `sentiment:<SYM>`, `sector_sentiment:`, `market:sentiment`, `analyst_verdict:<SYM>` | news-derived scores |
+| `sentiment:<SYM>`, `sector_sentiment:`, `market:sentiment` | news-derived scores |
 | `market:regime`, `market:brief`, `market:flows` | the backdrop |
 | `news:deep_calls:<day>`, `plan:calls:<day>` | daily AI budgets |
 | `news:alerted:…`, `news:scanned:…` | once-per-window guards |

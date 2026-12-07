@@ -35,25 +35,6 @@ const FeatureSwitch = ({ feature, on: initial, save = (enabled) => api.post(endp
   );
 };
 
-// Admin-only like the panel itself; a 409 means a run is already going, and says so.
-const BuilderRun = () => {
-  const [msg, setMsg] = useState('');
-  const go = async () => {
-    try {
-      await api.post(endpoints.system.builderRun);
-      setMsg('Started.');
-    } catch (err) {
-      setMsg(err?.response?.data?.detail || 'Could not start the builder.');
-    }
-  };
-  return (
-    <span className="inline-flex items-center gap-2 justify-end flex-wrap">
-      {msg}
-      <Button size="sm" variant="outline" onClick={go}>Run now</Button>
-    </span>
-  );
-};
-
 const TITLES = { deploy: 'Deployed now', jobs: 'Jobs now', news: 'News now', data: 'Data now', ai: 'AI now' };
 const FRONTEND_SHA = import.meta.env.VITE_GIT_SHA || '';
 
@@ -84,9 +65,6 @@ const ROWS = {
     ['Data alerts now', b.data_alerts?.length ? b.data_alerts.join(' · ') : 'none'],
     ...Object.entries(b.loops).map(([name, record]) => [name.replace(/_/g, ' '), run(record)]),
     ...Object.entries(b.ingest).map(([name, age]) => [`ingest ${name.replace(/_/g, ' ')}`, `${age}s ago`]),
-    ['Strategy builder', <span key="builder" className="inline-flex items-center gap-2 justify-end flex-wrap">{run(b.builder)}<BuilderRun /></span>],
-    ...(b.builder?.note ? [['Builder did', summary(b.builder.note)]] : []),
-    ['API workers alive', b.workers_alive],
   ],
   news: (b) => [
     ...Object.entries(b.last_24h).map(([status, n]) => [`${status.toLowerCase()} · 24h`, n]),
@@ -107,7 +85,7 @@ const ROWS = {
     ['AI calls today', Object.entries(b.calls_today || {}).filter(([, n]) => n > 0)
       .map(([f, n]) => `${f} ${n}`).join(' · ') || 'none yet'],
     // The Lab: one outer switch on the experimental AI jobs (backend/app_settings.py::lab_on).
-    ['Lab: news entries, builder, re-tune, learning',
+    ['Lab switch',
       <FeatureSwitch key="lab" feature="lab" on={!!b.lab_enabled}
         save={(enabled) => api.post(endpoints.settings.lab, { enabled })} />],
     ['Gateway this month', b.usage.error ? b.usage.error : `${formatQuantity(b.usage.tokens.total)} tokens · $${Number(b.usage.cost.used_usd || 0).toFixed(2)}`],

@@ -10,7 +10,6 @@ from mongomock_motor import AsyncMongoMockClient
 
 from backend.engine import autorun
 from backend.engine.session import IST
-from backend.runs import RunStore
 
 pytestmark = pytest.mark.usefixtures("lenient_fence")
 
@@ -45,8 +44,6 @@ class _Redis:
 def world(monkeypatch):
     db = AsyncMongoMockClient()["test_db"]
     redis = _Redis()
-    from backend.runs import ALIVE_KEY, BOOT_ID
-    redis.data[ALIVE_KEY.format(BOOT_ID)] = "1"  # this worker's heartbeat (server.py)
     return type("W", (), {"db": db, "redis": redis})
 
 
@@ -56,20 +53,15 @@ def _tick(w, now):
 
 @pytest.fixture
 def longterm(world, monkeypatch):
-    """The long-term switch on, with exits, scan and Telegram recorded."""
+    """The long-term switch on, with exits and Telegram recorded."""
     import backend.suggestions.exits as exits
-    import backend.suggestions.scan as scan
 
-    calls = {"exits": [], "scans": [], "sent": [], "alerts": [], "passes": []}
+    calls = {"exits": [], "sent": [], "alerts": [], "passes": []}
 
     async def check_exits(db, user_id, now=None):
         calls["exits"].append(now)
         return [{"symbol": "SJVN", "reason": "target", "price": 60.0, "quantity": 10.0,
                  "entry_price": 55.0, "gross_pnl": 50.0}]
-
-    async def scan_universe(db, user_id, **kwargs):
-        calls["scans"].append(kwargs["source"])
-        return []
 
     async def send(db, user_id, kind, title, lines=(), **kw):
         calls["sent"].append("\n".join([title, *lines]))
@@ -87,7 +79,6 @@ def longterm(world, monkeypatch):
     from backend.factor import paper
     monkeypatch.setattr(scheduler, "run_daily_jobs", daily_pass)
     monkeypatch.setattr(exits, "check_exits", check_exits)
-    monkeypatch.setattr(scan, "scan_universe", scan_universe)
     monkeypatch.setattr("backend.alerts.alert", send)
     monkeypatch.setattr(paper, "due", not_due)
     return calls
@@ -135,7 +126,7 @@ async def test_a_thesis_level_gets_its_own_alert_step_not_the_long_term_pass(wor
     result = await _tick(world, MONDAY_10AM)
     await _tick(world, MONDAY_10AM + timedelta(minutes=5))  # same bucket: not again
     assert "carol" not in result.get("longterm", [])
-    assert alerted == ["carol"] and books == [] and longterm["scans"] == [] and longterm["exits"] == []
+    assert alerted == ["carol"] and books == [] and longterm["exits"] == []
     assert [(k, t, l) for k, t, l, _ in longterm["alerts"]] == [("exit", "Sell · A", ["d"])]
     assert longterm["alerts"][0][3]["buttons"][0][0]["text"] == "Sell ×7"
 
@@ -157,19 +148,6 @@ async def test_an_unsent_level_alert_frees_its_key_for_the_next_pass(world, monk
     monkeypatch.setattr("backend.alerts.alert", send)
     await autorun._level_pass(world.db, world.redis, "carol", MONDAY_10AM)
     assert "mine:alert:carol:L1" not in world.redis.data
-
-
-@pytest.mark.asyncio
-async def test_the_autopilot_keeps_the_scan_on():
-    from backend.prefs import PrefsStore
-
-    db = AsyncMongoMockClient()["t"]
-    await db["users"].insert_many([{"id": "alice"}, {"id": "bob"}])
-    await db["user_prefs"].insert_many([
-        {"user_id": "alice", "scan_enabled": False, "autopilot_enabled": True},
-        {"user_id": "bob", "scan_enabled": False},
-    ])
-    assert [p["user_id"] for p in await PrefsStore(db).scan_enabled_users()] == ["alice"]
 
 
 @pytest.mark.asyncio
@@ -202,9 +180,8 @@ async def test_a_missed_close_scan_is_caught_up_at_the_open(world, longterm):
 
 
 @pytest.mark.asyncio
-async def test_the_morning_pass_rebalances_the_factor_book_and_leaves_proposals_pending(world, longterm, monkeypatch):
+async def test_the_morning_pass_rebalances_the_factor_book_once(world, longterm, monkeypatch):
     from backend.factor import paper
-    from backend.suggestions.store import SuggestionStore
 
     calls = []
 
@@ -219,21 +196,13 @@ async def test_the_morning_pass_rebalances_the_factor_book_and_leaves_proposals_
     monkeypatch.setattr(paper, "due", due)
     await world.db["user_prefs"].insert_one({"user_id": "alice", "auto_paper_longterm": True})
     world.redis.data["scheduler:last_pass"] = "2026-09-25"
-    store = SuggestionStore(world.db)
     now = datetime(2026, 9, 28, 9, 21, tzinfo=IST)
-    await store.collection.insert_one({
-        "id": "SJVN", "user_id": "alice", "mode": "LONGTERM", "symbol": "SJVN", "side": "BUY",
-        "quantity": 10, "entry_ref": 55.0, "stop": 50.0, "target": 65.0, "option_contract": None,
-        "strategy": "test", "status": "PENDING", "created_at": now, "expires_at": datetime(2026, 10, 9, tzinfo=IST),
-    })
 
     await _tick(world, now)
     await _tick(world, datetime(2026, 9, 29, 9, 21, tzinfo=IST))  # next morning: not due again
 
     assert calls == ["alice"]
-    assert (await store.list("alice", limit=10))[0]["status"] == "PENDING"  # no auto-buy
     assert any("risk-off" in text for text in longterm["sent"])
-    assert any("for your account" in text for text in longterm["sent"])
 
 
 @pytest.mark.asyncio
@@ -245,18 +214,6 @@ async def test_the_catch_up_after_a_holiday_counts_the_previous_trading_day(worl
     await asyncio.sleep(0.05)
     assert len(longterm["passes"]) == 1
     assert world.redis.data["scheduler:last_pass"] == "2026-10-19"  # not Tuesday's holiday
-
-
-@pytest.mark.asyncio
-@pytest.mark.real_gate
-async def test_proven_strategies_need_both_gates():
-    from backend.risk.paper_gate import proven_strategies
-
-    db = AsyncMongoMockClient()["t"]
-    assert await proven_strategies(db, "alice", {"macd_crossover"}, 25_000.0) == set()  # never backtested
-    await db["strategy_backtests"].insert_one({"strategy_name": "macd_crossover", "run_at": datetime.now(timezone.utc),
-                                               "passed": True, "result": {}})
-    assert await proven_strategies(db, "alice", {"macd_crossover"}, 25_000.0) == set()  # no paper record
 
 
 @pytest.mark.asyncio
@@ -284,20 +241,6 @@ async def test_login_reminder_lists_only_logged_out_brokers_twice_a_morning(worl
     assert "upstox" not in reminders[0].lower()
     assert longterm["alerts"][0][0] == "action"
     assert longterm["alerts"][0][3]["buttons"] == [[{"text": "Kite (The AI account)", "url": "https://kite.example/login?a=1&b=2"}]]
-
-
-@pytest.mark.asyncio
-async def test_a_run_whose_worker_died_is_swept_by_the_tick(world, monkeypatch):
-    """The startup sweep ran while the dead worker's alive key was still
-    fresh, so its run stayed RUNNING and blocked every new start (one run per
-    mode). The tick sweeps again once that key has expired."""
-    runs = RunStore(world.db)
-    await runs.create(run_id="zombie", user_id="alice", mode="INTRADAY", universe=[], params={"origin": "auto"})
-    await runs.collection.update_one({"run_id": "zombie"}, {"$set": {"boot_id": "dead-worker", "started_at": MONDAY_10AM}})
-
-    await _tick(world, MONDAY_10AM)
-
-    assert (await runs.get("zombie"))["status"] == "STOPPED"
 
 
 @pytest.mark.asyncio

@@ -51,9 +51,6 @@ const Layout = ({ children }) => {
   }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
   useReconnect(loadAttention);
 
-  useTopic(user ? 'suggestions' : null, () => {
-    loadAttention(); // an interrupted approval lands as NEEDS_REVIEW
-  });
   useTopic(user ? 'autopilot' : null, () => loadAttention()); // Stop AI clears the live-armed line
   useTopic(user ? 'guardrails' : null, () => loadAttention()); // the kill switch trips
 

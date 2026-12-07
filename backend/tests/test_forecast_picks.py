@@ -269,17 +269,17 @@ def test_factor_closes_cache_file_name_is_stable_across_processes(tmp_path, monk
     assert [p.name for p in tmp_path.iterdir()] == ["closes-2008-01-01-a1f86715f2bfd6bb.pkl"]
 
 
-def test_factor_report_saves_the_keys_the_gate_reads(monkeypatch):
+def test_factor_report_saves_its_verdict(monkeypatch):
     import asyncio
     from mongomock_motor import AsyncMongoMockClient
     from backend import database
     from backend.factor import report
-    from backend.risk.backtest_gate import BacktestGateStore
     db = AsyncMongoMockClient()["t"]
     monkeypatch.setattr(database.db, "connect_to_database", lambda: asyncio.sleep(0))
     monkeypatch.setattr(database.db, "db", db, raising=False)
     asyncio.run(report._save({"verdict": {"passed": True}}))
-    assert asyncio.run(BacktestGateStore(db).live_eligible(report.STRATEGY_NAME)) is True
+    doc = asyncio.run(db["strategy_backtests"].find_one({"strategy_name": report.STRATEGY_NAME}))
+    assert doc["passed"] is True
 
 
 # --- the served list ------------------------------------------------------------

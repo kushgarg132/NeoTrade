@@ -75,7 +75,6 @@ async def test_scheduler_pass_survives_a_failing_forward_step(monkeypatch):
     monkeypatch.setattr(score, "score_due", boom)
     sent = AsyncMock(return_value=0)
     monkeypatch.setattr("backend.portfolio.digest.send_postclose", sent)
-    monkeypatch.setattr("backend.learning.retune.spawn", AsyncMock())
 
     await scheduler.run_daily_jobs(AsyncMongoMockClient()["t"], now=datetime(2026, 10, 19, 10, 30, tzinfo=timezone.utc))
 

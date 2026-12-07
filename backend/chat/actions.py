@@ -4,15 +4,14 @@ An action tool never executes: it checks the request, stores a PROPOSED
 record in `chat_actions` and returns a card. Only `confirm` executes, after
 an atomic claim (one confirm, by the owner, before expiry) and after running
 every check again from the database -- never trusting the card. Execution
-goes through the app's existing code: the suggestion routes, launch_run,
-PrefsStore and execute_live_order.
+goes through the app's existing code: PrefsStore, the autopilot and
+execute_live_order.
 """
 
 import json
 import logging
 import uuid
 from datetime import datetime, timedelta, timezone
-from types import SimpleNamespace
 from typing import Literal, Optional, Union
 
 from langchain_core.tools import StructuredTool
@@ -27,9 +26,7 @@ from backend.instruments.master import InstrumentMaster
 from backend.prefs import PrefsStore
 from backend.risk import live_confirm
 from backend.risk.kill_switch import KillSwitchStore
-from backend.runs import RunStore
 from backend.suggestions.service import execute_live_order
-from backend.suggestions.store import SuggestionStore
 
 logger = logging.getLogger(__name__)
 
@@ -37,8 +34,6 @@ ACTION_TTL = timedelta(minutes=5)
 CARD_PREFIX = "ACTION_CARD:"
 PAPER_ORDERS_GONE = ("There are no paper orders on your account any more. Trade it for real (venue live), "
                      "or name the AI account (account ai) to have its autopilot trade.")
-PAPER_APPROVALS_GONE = ("There is no paper approval any more: the AI account paper-trades proposals itself. "
-                        "Approve with real money on your account, or decline.")
 SETTINGS = {
     "daily_loss_limit": float, "per_trade_cap": float, "max_trades_per_day": int,
     "cooldown_after_losses": int, "cooldown_minutes": int, "no_buy_before_results_days": int,
@@ -52,9 +47,18 @@ class ActionRefused(Exception):
 
 # Seams the tests replace; production reads live prices, the user's broker and the clock.
 async def _mark_price(symbol: str) -> float:
-    from backend.routers.suggestions import _live_mark_price
+    from fastapi import HTTPException
 
-    return await _live_mark_price(symbol)
+    from backend.data.providers.yfinance_provider import YFinanceProvider
+    from backend.database import db
+
+    instrument = await InstrumentMaster(db.db).get("NSE", symbol)
+    if instrument is None:
+        raise HTTPException(status_code=400, detail=f"Unknown instrument {symbol!r}")
+    price = (await YFinanceProvider().quote(instrument)).get("last_price")
+    if not price:
+        raise HTTPException(status_code=503, detail=f"No live price for {symbol!r}")
+    return float(price)
 
 
 async def _active_broker(user_id: str, credentials):
@@ -71,20 +75,6 @@ async def _active_broker(user_id: str, credentials):
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
-
-
-async def _launch_run(db, user_id: str) -> str:
-    from backend.routers.trading import launch_run
-
-    prefs = await PrefsStore(db).get(user_id)
-    return await launch_run(user_id, "INTRADAY", prefs["universe"], 60.0, RunStore(db), origin="chat")
-
-
-async def _stop_run(db, run_id: str) -> None:
-    from backend.routers.trading import stop_background_run
-
-    await stop_background_run(run_id)
-    await RunStore(db).mark_stopped(run_id)
 
 
 class ChatActionStore:
@@ -140,17 +130,6 @@ class ChatActionStore:
 # ---------------------------------------------------------------------------
 # Checks, run at proposal and again at confirm.
 # ---------------------------------------------------------------------------
-
-async def _pending_suggestion(db, user_id: str, suggestion_id: str, live: bool) -> dict:
-    from backend.suggestions.notify import is_admin
-
-    if not await is_admin(db, user_id):  # engine ideas are admin-only advice
-        raise ActionRefused("Engine ideas are not available on this account.")
-    suggestion = await SuggestionStore(db).get(user_id, suggestion_id)
-    if suggestion is None or suggestion["status"] != "PENDING":
-        raise ActionRefused("No such pending proposal.")
-    return suggestion
-
 
 def _setting(name: str, value) -> object:
     if name not in SETTINGS:
@@ -249,48 +228,12 @@ def _refuse_oversell(symbol: str, quantity: int, held: int) -> None:
 # Tools: propose only.
 # ---------------------------------------------------------------------------
 
-def _strategy_vocabulary() -> str:
-    from backend.builder.draft import _vocabulary
-
-    return "INTRADAY blocks:\n" + _vocabulary() + "\nSWING blocks (daily bars):\n" + _vocabulary("swing")
-
-
 def action_tools(db, redis, user_id: str, message: str) -> list:
     store = ChatActionStore(db)
 
     # venue only on cards that trade: a decline or a setting is neither paper nor live.
     async def card(kind, params, summary, venue=None, second_tap=False) -> str:
         return CARD_PREFIX + json.dumps(await store.propose(user_id, kind, params, summary, venue, second_tap, message))
-
-    async def propose_approve(suggestion_id: str, live: bool = False) -> str:
-        if not live:
-            return PAPER_APPROVALS_GONE
-        try:
-            s = await _pending_suggestion(db, user_id, suggestion_id, live)
-        except ActionRefused as exc:
-            return str(exc)
-        venue = "live" if live else "paper"
-        return await card("approve", {"suggestion_id": suggestion_id, "live": live},
-                          f"Approve {s['symbol']} · {s['side']} {s['quantity']:g} @ ₹{s.get('entry_ref') or 0:,.2f} on {venue}",
-                          venue, second_tap=live)
-
-    async def propose_decline(suggestion_id: str, reason: Optional[str] = None) -> str:
-        try:
-            s = await _pending_suggestion(db, user_id, suggestion_id, False)
-        except ActionRefused as exc:
-            return str(exc)
-        return await card("decline", {"suggestion_id": suggestion_id, "reason": reason},
-                          f"Decline {s['symbol']} · {s['side']} {s['quantity']:g}" + (f" — {reason}" if reason else ""))
-
-    async def propose_paper_run(action: Literal["start", "stop"]) -> str:
-        active = [r for r in await RunStore(db).list_active(user_id) if r["mode"] == "INTRADAY"]
-        if action == "start" and active:
-            return "An intraday paper run is already running."
-        if action == "stop" and not active:
-            return "No intraday paper run is running."
-        return await card("paper_run", {"action": action},
-                          "Start an intraday paper run now" if action == "start" else "Stop today's intraday paper run",
-                          venue="paper")
 
     async def propose_setting(name: str, value: Union[float, bool, str]) -> str:
         try:
@@ -333,22 +276,6 @@ def action_tools(db, redis, user_id: str, message: str) -> list:
         return await card("order", params,
                           f"{side} {quantity} {params['symbol']} · {kind} · market · ~₹{price * quantity:,.0f} on {venue}",
                           venue, second_tap=venue == "live")
-
-    async def propose_strategy(name: str, thesis: str, spec: dict) -> str:
-        from backend.builder import store as built
-        from backend.builder.validate import describe, validate_spec
-
-        name = (name or "").strip()
-        if not 1 <= len(name) <= 40:
-            return "Give the strategy a name of 1 to 40 characters."
-        if len(thesis or "") > 200:
-            return "Keep the thesis under 200 characters."
-        mine = [d for d in await built.visible(db, user_id) if d.get("owner_id") == user_id]
-        clean, reason = validate_spec(spec, mine)
-        if clean is None:
-            return f"Refused: {reason}. Fix the spec and propose it again."
-        return await card("strategy", {"name": name, "thesis": thesis or "", "spec": clean},
-                          f"Create and test strategy ‘{name}’: {describe(clean)}")
 
     async def propose_memory(facts: list[str]) -> str:
         from backend.profile.models import MAX_MEMORIES, MAX_MEMORY_CHARS
@@ -406,9 +333,6 @@ def action_tools(db, redis, user_id: str, message: str) -> list:
 
     note = " Only prepares a card; the user must tap Confirm before anything happens."
     return [
-        tool(propose_approve, "Approve a pending proposal by its id (from get_decisions) with real money on the trader's own account (live=true). There is no paper approval: the AI account paper-trades proposals itself." + note),
-        tool(propose_decline, "Decline a pending proposal by its id, with an optional reason." + note),
-        tool(propose_paper_run, "Start or stop the user's intraday paper-trading run." + note),
         tool(propose_setting, "Change one of the user's limits or switches: " + ", ".join(SETTINGS) + "." + note),
         tool(propose_order, "Place a market order for an NSE stock: side BUY or SELL, whole quantity, product CNC "
                             "(delivery) or MIS (intraday). account mine (default): real money on the trader's own account, "
@@ -418,15 +342,6 @@ def action_tools(db, redis, user_id: str, message: str) -> list:
         tool(propose_cancel_order, "Cancel an open order in the trader's own account, by its broker order id." + note),
         tool(propose_modify_order, "Change the price and/or quantity of an open order in the trader's own account." + note),
         tool(propose_stop_loss, "Add a stop-loss (SL-M) below the price on a holding in the trader's own account." + note),
-        tool(propose_strategy, "Create the trader's own private strategy from rule blocks; on confirm it is "
-                               "backtested and trades on paper only if it passes (intraday: a year of 5-minute "
-                               "history, ~10 min; swing: 3 years of daily bars, seconds). Swing specs need "
-                               "\"horizon\": \"swing\", are long only, and need \"max_hold_days\": {\"days\": n} "
-                               "and optionally \"trail_atr\": {\"multiple\": x}; their stop is {\"atr_multiple\": x} or "
-                               "{\"swing_low\": true}. Intraday spec = {\"setup\": {<one setup>: {params}}, \"filters\": {<0-3 filters>: "
-                               "{params}}, \"side\": \"long\"|\"short\", \"stop\": {\"atr_multiple\": x} or "
-                               "{\"setup_bar\": true}, \"target\": {\"r_multiple\": x}}. Blocks and ranges:\n"
-                               + _strategy_vocabulary() + "\n" + note),
         tool(propose_memory, "Save lasting facts or preferences the trader shared (goals, situation, dislikes) "
                              "to their profile memory -- pass ALL of them in one call, as one card." + note),
     ]
@@ -483,40 +398,8 @@ async def _execute(db, credentials, user_id: str, action: dict) -> str:
     from backend.ws.publish import publisher_for
 
     kind, params = action["kind"], action["params"]
-    # Approvals and orders here are real orders on the user's own account.
+    # Orders here are real orders on the user's own account.
     ledger = LedgerStore(db, user_id=mine_book(user_id), on_change=publisher_for(user_id))
-
-    if kind in ("approve", "decline"):
-        await _pending_suggestion(db, user_id, params["suggestion_id"], params.get("live", False))
-        from backend.routers import suggestions as routes
-
-        user = SimpleNamespace(id=user_id)
-        store = SuggestionStore(db)
-        if kind == "decline":
-            await routes.reject_suggestion(
-                params["suggestion_id"], routes.RejectRequest(reason=params.get("reason")), user=user, store=store,
-            )
-            return "Declined."
-        if not params.get("live"):
-            raise ActionRefused(PAPER_APPROVALS_GONE)
-        # The card's own token was just spent: place it (every check runs again there).
-        done = await routes.place_live_approval(
-            params["suggestion_id"], user=user, store=store, ledger=ledger, options_broker=routes._options_broker,
-            mine_broker=routes._mine_broker, mark_price=_mark_price,
-        )
-        return f"{done['symbol']}: {done['status'].lower()}" + (f" ({done['reason']})" if done.get("reason") else "")
-
-    if kind == "paper_run":
-        active = [r for r in await RunStore(db).list_active(user_id) if r["mode"] == "INTRADAY"]
-        if params["action"] == "start":
-            if active:
-                raise ActionRefused("An intraday paper run is already running.")
-            return f"Started paper run {await _launch_run(db, user_id)}."
-        if not active:
-            raise ActionRefused("No intraday paper run is running.")
-        for run in active:
-            await _stop_run(db, run["run_id"])
-        return "Stopped the intraday paper run."
 
     if kind == "memory":
         from backend.profile.models import MemoryRefused
@@ -531,13 +414,6 @@ async def _execute(db, credentials, user_id: str, action: dict) -> str:
                 if "full" in str(exc):
                     raise ActionRefused(str(exc))
         return "Saved to your profile memory." if saved == 1 else f"Saved {saved} things to your profile memory."
-
-    if kind == "strategy":
-        from backend.routers import settings as routes
-
-        # The form's own handler: it re-validates the stored spec and applies every limit.
-        doc = await routes.submit_strategy(routes.StrategyBody(**params), user=SimpleNamespace(id=user_id))
-        return f"Testing ‘{doc['name']}’ now (about 10 minutes); see AI › Strategies › Mine."
 
     if kind == "setting":
         value = _setting(params["name"], params["value"])

@@ -78,9 +78,7 @@ export const alerts = (today) => {
   if (t.kill_switch?.tripped) out.push({ id: 'kill', text: 'Daily loss limit hit: live trading stopped', to: '/ai', action: 'See AI', danger: true });
   if (t.ai_stopped) out.push({ id: 'ai-loss', text: 'AI account hit its daily loss limit: no new buys today', to: '/ai', action: 'See AI' });
   const armed = t.live_armed;
-  if (armed?.autopilot || armed?.strategies?.length) {
-    out.push({ id: 'live', text: `Live money armed${armed.autopilot ? ': autopilot' : ''}${armed.strategies?.length ? ` · ${armed.strategies.length} strateg${armed.strategies.length === 1 ? 'y' : 'ies'}` : ''}`, to: '/ai', action: 'Stop' });
-  }
+  if (armed?.autopilot) out.push({ id: 'live', text: 'Live money armed: autopilot', to: '/ai', action: 'Stop' });
   for (const [role, info] of Object.entries(t.accounts || {})) {
     if (info && info.state !== 'ACTIVE') {
       out.push({ id: `login-${role}`, text: `${BROKERS[info.broker] || info.broker || 'Broker'}${role === 'ai' ? ' (AI)' : ''} login expired`, to: '/settings/brokers', login: info.broker, action: 'Log in' });

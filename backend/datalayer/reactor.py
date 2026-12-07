@@ -16,14 +16,7 @@ One alert per user and target (symbol, or INDIA for a shock) an hour. An
 alert is a Telegram message (a no-op for an unlinked user) plus a `news`
 event on the user's socket, which the app shows as a toast.
 
-`scan` (its own loop, claimed with `scanned_at`) re-runs the long-term scan
-(backend/suggestions/scan.py, the same strategies and composite scoring)
-for the names a material item moves, directly or via their sector, within
-each scan-enabled user's universe: at most once per user and symbol a day
-and MAX_SCAN_SYMBOLS per user a pass. Proposals land PENDING with
-source="news", get a thesis and a Telegram message like the 16:00 scan's.
-Market-wide items trigger no scan: they move every name, not some. News
-never buys on the AI account (2026-11-02): it only vetoes the weekly
+News never buys on the AI account (2026-11-02): it only vetoes the weekly
 rotation's buys (backend/autopilot/rotation.py::news_flags).
 
 `shadow_exits` records, in `autopilot_shadow`, the SELL the autopilot would
@@ -38,9 +31,8 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from backend.datalayer.news import COLLECTION, MARKET_TARGET, SCORED
+from backend.datalayer.news import COLLECTION, MARKET_TARGET, MATERIALITY_THRESHOLD, SCORED
 from backend.datalayer.prices import _bare
-from backend.strategies.longterm.analyst_verdict import MATERIALITY_THRESHOLD
 
 logger = logging.getLogger(__name__)
 
@@ -50,9 +42,7 @@ MAX_NEWS_AGE = timedelta(hours=6)  # scored late, it is no longer news
 ALERT_KEY = "news:alerted:{}:{}"
 ALERT_TTL_SECONDS = 3600
 PREFS = ("held", "held+watched", "all", "off")
-SCAN_KEY = "news:scanned:{}:{}"
-SCAN_TTL_SECONDS = 24 * 3600
-MAX_SCAN_SYMBOLS = 20
+SHADOW_TTL_SECONDS = 24 * 3600
 EXIT_IMPACT, EXIT_DIRECTION = 8, -0.5
 SHADOW_KEY = "news:shadow:{}:{}"
 
@@ -78,25 +68,6 @@ def hits_for(item: dict, sector_of: dict[str, str], pref: str, held: set[str], w
                 if sector_of.get(symbol) == i["target"]:
                     hits.setdefault(symbol, i)  # a direct hit on the symbol wins
     return [{"target": t, "direction": i["direction"], "impact": i["impact"]} for t, i in hits.items()]
-
-
-# Company-scope news makes no buy proposal (owner decision 2026-10-26): on prod outcomes its
-# direction called the move vs NIFTY right only 42-43% of the time (n~750, 1d and 5d), while
-# sector and market scope did 56-73%. Lift once datalayer/accuracy.py shows >= 52% on
-# outcomes measured from the pre-publication price (docs/superpowers/plans/2026-10-26-news-backbone.md, N0.1).
-COMPANY_SCAN_PAUSED = True
-
-
-def scan_targets(item: dict, sector_of: dict[str, str], universe: set[str]) -> list[str]:
-    """Universe names `item` materially moves: direct hits first, then the
-    names in a sector it moves. A company-scope item moves none while
-    COMPANY_SCAN_PAUSED (alerts and shadow exits still see it)."""
-    if COMPANY_SCAN_PAUSED and item.get("scope") == "COMPANY":
-        return []
-    material = [i for i in item.get("impacts", []) if i["impact"] >= MATERIALITY_THRESHOLD]
-    direct = [i["target"] for i in material if i["type"] == "symbol" and i["target"] in universe]
-    sectors = {i["target"] for i in material if i["type"] == "sector"}
-    return direct + sorted(s for s in universe if sector_of.get(s) in sectors and s not in direct)
 
 
 def alert_text(item: dict, hits: list[dict]) -> str:
@@ -191,59 +162,6 @@ async def react(db, redis, now: Optional[datetime] = None) -> int:
     return sent
 
 
-async def _scan_user(db, redis, prefs: dict, symbols: list[str], now: datetime) -> list[dict]:
-    from backend import alerts
-    from backend.suggestions.notify import proposals_text
-    from backend.suggestions.scan import scan_universe
-    from backend.suggestions.thesis import attach_theses
-
-    created = await scan_universe(db, user_id=prefs["user_id"], universe=symbols, account_size=prefs["account_size"],
-                                  max_exposure=prefs["max_exposure"], source="news", redis=redis, now=now)
-    if not created:
-        return created
-    await attach_theses(db, prefs["user_id"], created)
-    # News no longer buys on the AI account (2026-11-02): it vetoes rotation buys instead
-    # (backend/autopilot/rotation.py::news_flags).
-    from backend.risk.paper_gate import for_mine
-    left = await for_mine(db, prefs["user_id"], created)
-    if left:
-        title, lines = alerts.split(proposals_text(left, f"{len(left)} new idea(s) for your account after news"))
-        await alerts.alert(db, prefs["user_id"], "ideas", title, lines)
-    return created
-
-
-async def scan(db, redis, now: Optional[datetime] = None) -> int:
-    """Re-scans the names newly scored material news moves; returns how many
-    proposals it made."""
-    from backend.datalayer.news import followed
-    from backend.prefs import PrefsStore
-
-    now = now or datetime.now(timezone.utc)
-    items = await _claim(db, "scanned_at", now)
-    if not items:
-        return 0
-    _, sector_of = await followed(db)
-    made = 0
-    for prefs in await PrefsStore(db).scan_enabled_users():
-        universe = {_bare(s) for s in prefs["universe"]}
-        wanted = list(dict.fromkeys(s for item in items for s in scan_targets(item, sector_of, universe)))
-        symbols = []
-        for symbol in wanted:
-            if len(symbols) == MAX_SCAN_SYMBOLS:
-                break
-            if await redis.set(SCAN_KEY.format(prefs["user_id"], symbol), "1", ex=SCAN_TTL_SECONDS, nx=True):
-                symbols.append(symbol)
-        if not symbols:
-            continue
-        try:
-            made += len(await _scan_user(db, redis, prefs, symbols, now))
-        except Exception as exc:
-            logger.exception("news scan failed for %s: %s", prefs["user_id"], exc)
-    if made:
-        logger.info("news scan: %d proposal(s) from %d item(s)", made, len(items))
-    return made
-
-
 def exit_hit(item: dict, symbol: str, sector_of: dict[str, str]) -> Optional[dict]:
     """The impact on `item` bad enough to sell `symbol` on, if any."""
     for i in item.get("impacts", []):
@@ -276,7 +194,7 @@ async def shadow_exits(db, redis, now: Optional[datetime] = None) -> int:
             for item in items:
                 hit = exit_hit(item, trade["symbol"], sector_of)
                 if hit and await redis.set(SHADOW_KEY.format(user_id, trade["symbol"]), "1",
-                                           ex=SCAN_TTL_SECONDS, nx=True):
+                                           ex=SHADOW_TTL_SECONDS, nx=True):
                     await db["autopilot_shadow"].insert_one({
                         "user_id": user_id, "at": now, "side": "SELL", "symbol": trade["symbol"],
                         "quantity": trade["quantity"], "product": _product(trade), "venue": trade.get("venue"),

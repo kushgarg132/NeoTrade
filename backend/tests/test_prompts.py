@@ -24,16 +24,9 @@ PROMPTS = {
                    "headlines": "- RBI holds rates (ET)"},
     "portfolio_review": {"totals": "Value 10,00,000.00", "concentration": "Largest HDFCBANK at 28%",
                          "holdings": "- HDFCBANK (STOCK): reason codes: overweight",
-                         "candidates": "- TCS: score 0.62, reasons quality_momentum", "returns": "XIRR 12.00%",
+                         "returns": "XIRR 12.00%",
                          "news_trust": "Company news 44%"},
     "chat_followups": {"question": "Is the engine running?", "answer": "Yes, 166 bars scanned."},
-    "learning_review": {"rules": "Paused: vwap", "changes": "vwap: pause False → True",
-                        "groups": "vwap / overall: n 30, net ₹-3,000"},
-    "strategy_hypotheses": {"strategies": "macd_crossover: runs {'stop_pct': 0.03}", "retunes": "none yet",
-                            "setups": "none yet"},
-    "strategy_builder": {"vocabulary": "setup gap: direction up | down", "library": "[{\"name\": \"orb\"}]", "setups": "none yet", "drafts": "none yet"},
-    "strategy_builder_swing": {"vocabulary": "setup breakout_n: days 10..60 step 5",
-                               "library": "[{\"name\": \"momentum\"}]", "setups": "none yet", "drafts": "none yet"},
 }
 
 

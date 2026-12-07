@@ -20,10 +20,7 @@ from backend.engine.session import IST
 from backend.guardrails.store import GuardrailStore
 from backend.prefs import PrefsStore
 from backend.risk.kill_switch import KillSwitchStore
-from backend.runs import RunStore, run_summary
-from backend.suggestions.store import SuggestionStore
 
-MAX_PROPOSALS = 20
 MAX_ROWS, MAX_CHARS = 100, 6000  # re-sent on every later model step of the turn
 
 # query_my_data's allowlist. Per-user collections are always filtered to the
@@ -90,61 +87,17 @@ def read_tools(db, redis, user_id: str) -> list:
                           account: Literal["all", "ai", "mine"] = "all") -> str:
         return _json(await user_facts.journal(db, redis, user_id, period=period, symbol=symbol, account=account))
 
-    async def get_learning() -> str:
-        return _json(await user_facts.learning(db, redis, user_id))
-
-    async def get_strategy_library(mode: Optional[Literal["INTRADAY", "LONGTERM"]] = None) -> str:
-        out = await user_facts.strategy_library(db, redis, user_id, mode=mode)
-        return _json(out.get("strategies", out))
-
-    async def get_built_strategies() -> str:
-        out = await user_facts.built_strategies(db, redis, user_id)
-        return _json(out.get("strategies", out))
-
     async def get_paper() -> str:
-        from backend.risk.backtest_gate import BacktestGateStore
-        from backend.risk.paper_gate import paper_records
-        from backend.builder import store
-        from backend.strategies.registry import build_default_strategies
-
-        await store.refresh(db)
         prefs = await PrefsStore(db).get(user_id)
         ledger = LedgerStore(db, user_id=user_id)
         card = await compute_scorecard(ledger, "paper", prefs["account_size"])
-        names = [s.spec.name for s in build_default_strategies(universe=["PLACEHOLDER"], option_universe=["PLACEHOLDER"], user_id=user_id)]
-        records = await paper_records(db, user_id, names, prefs["account_size"])
-        gate = BacktestGateStore(db)
-        progress = {}
-        for name in names:
-            backtest = await gate.latest(name)
-            progress[name] = {
-                "backtest_passed": bool(backtest and backtest["passed"]),
-                "paper_passed": records[name]["passed"], "live_switch": name in prefs["live_strategies"],
-            }
         positions = await ledger.get_open_positions(venue="paper")
         tripped = await KillSwitchStore(db).is_tripped(user_id, datetime.now(timezone.utc).astimezone(IST).date())
         return _json({
             "scorecard": {"totals": card["totals"], "strategies": card["strategies"], "last_days": card["days"][-5:]},
             "open_positions": [{"symbol": s, "quantity": p.quantity, "avg_price": p.avg_price} for s, p in positions.items()],
-            "running": [run_summary(r) for r in await RunStore(db).list_active(user_id)],
-            "auto_paper_longterm": prefs.get("auto_paper_longterm"),
             "kill_switch": {"tripped": bool(tripped), "reason": (tripped or {}).get("reason")},
-            "go_live_progress": progress,
         })
-
-    async def get_decisions(status: Literal["pending", "decided"] = "pending", symbol: Optional[str] = None) -> str:
-        from backend.risk.paper_gate import for_mine
-        from backend.suggestions.notify import is_admin
-
-        if not await is_admin(db, user_id):  # engine ideas are admin-only advice
-            return _json([])
-        items = await for_mine(db, user_id, await SuggestionStore(db).list(user_id, limit=200))
-        items = [s for s in items if (s["status"] == "PENDING") == (status == "pending")]
-        if symbol:
-            items = [s for s in items if s["symbol"].upper() == symbol.upper()]
-        keep = ("id", "symbol", "side", "mode", "quantity", "entry_ref", "stop", "target", "notional", "score",
-                "reason_codes", "ai_thesis", "status", "option_contract", "created_at", "expires_at")
-        return _json([{k: s.get(k) for k in keep} for s in items[:MAX_PROPOSALS]])
 
     async def get_limits() -> str:
         prefs = await PrefsStore(db).get(user_id)
@@ -228,25 +181,9 @@ def read_tools(db, redis, user_id: str) -> list:
             "all-time estimated charges, P&L after charges and yearly trade rate. account is all, ai (the AI "
             "account the autopilot trades) or mine (the trader's own). "
             "period is today, week, month or all; symbol narrows to one scrip.")),
-        StructuredTool.from_function(coroutine=get_learning, name="get_learning", description=(
-            "What the paper engine learned from its own closed trades: rules it follows now (paused strategies, "
-            "per-strategy strength floors, skipped Nifty regimes), changes it made in the last 30 days with the "
-            "evidence, and the worst setups by net P&L. Use for why the engine lost money or what it changed.")),
-        StructuredTool.from_function(coroutine=get_strategy_library, name="get_strategy_library", description=(
-            "The strategy library: what each strategy is for (style, regimes it suits, conditions it needs, "
-            "when to avoid it) and its record for this user (backtest gate, paper record, learned "
-            "pauses/floors, results by Nifty trend and by reason). Use for 'which strategy suits today' or "
-            "'how is X doing'.")),
-        StructuredTool.from_function(coroutine=get_built_strategies, name="get_built_strategies", description=(
-            "Strategies the AI strategy builder drafted: plain-words description, thesis, status "
-            "(testing/rejected/active/retired), the builder's verdict and backtest metrics. Use for "
-            "'what did the builder make' or why a built strategy was rejected or retired.")),
         StructuredTool.from_function(coroutine=get_paper, name="get_paper", description=(
-            "The paper-trading engine: net scorecard per strategy, open paper positions, running engine runs, "
-            "the kill switch, and how far each strategy is from going live.")),
-        StructuredTool.from_function(coroutine=get_decisions, name="get_decisions", description=(
-            "Proposals from the engine with their id, terms (entry, stop, target, quantity), score and thesis. "
-            "status pending or decided; symbol narrows to one scrip. Use the id with propose_approve or propose_decline.")),
+            "The paper book (the AI account's autopilot trades on paper): net scorecard per strategy, open paper "
+            "positions and the kill switch.")),
         StructuredTool.from_function(coroutine=get_limits, name="get_limits", description=(
             "The user's own limits (daily loss limit, per-trade cap (AI account only; the user's own account has none), "
             "trades per day, cooldown, switches) and "

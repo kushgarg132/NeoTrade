@@ -2,7 +2,6 @@ import pandas as pd
 import pytest
 
 from backend.core.models import Side
-from backend.engine import backtest as engine_backtest
 from backend.engine.execution.costs import calculate_indian_costs
 from backend.factor import backtest as factor_backtest
 from backend.forecast import study
@@ -32,17 +31,3 @@ def test_factor_trade_slips_like_the_shared_fill():
     assert cash == pytest.approx(1_000_000.0 - result.traded - result.costs)
 
 
-async def test_engine_backtest_uses_default_slippage(monkeypatch):
-    seen = {}
-
-    class Stop(Exception):
-        pass
-
-    def capture(**kwargs):
-        seen.update(kwargs)
-        raise Stop
-
-    monkeypatch.setattr(engine_backtest, "SimulatedExecutionClient", capture)
-    with pytest.raises(Stop):
-        await engine_backtest.run_backtest([], None, [], None, None, "1m")
-    assert seen["slippage_bps"] == DEFAULT.slippage_bps

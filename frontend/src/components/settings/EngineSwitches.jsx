@@ -1,55 +1,27 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
 import { Sheet } from './Panel';
 import { Row, Toggle } from './Fields';
 import useSchedule from '../../hooks/useSchedule';
 
 /**
- * What the strategy engine does by itself, under the autopilot (AI ›
- * Settings). The autopilot trades the 4 PM scan's proposals and acts in the
- * long-term pass, so while it is on both run regardless of their own
- * switches (backend/prefs.py::scan_enabled_users, engine/autorun.py::tick);
- * here they show as kept on. Limits and
- * per-strategy live switches stay in Lab › Autopilot limits.
+ * The factor paper book (backend/engine/autorun.py::LONGTERM_PREF). The
+ * autopilot's long-term pass runs it too, so while the autopilot is on it
+ * shows as kept on.
  */
-
 const EngineSwitches = ({ prefs, save }) => {
   const { t, raw } = useSchedule();
   const autopilot = Boolean(prefs.autopilot_enabled);
-  const on = (key, byAutopilot) => (byAutopilot && autopilot) || Boolean(prefs[key]);
-
-  const switchRow = (key, label, hint, byAutopilot = false) => (
-    <Row label={label} hint={byAutopilot && autopilot ? `Kept on while the autopilot is on. ${hint}` : hint}>
-      {byAutopilot && autopilot
-        ? <Toggle on label={`${label}: kept on by the autopilot`} disabled />
-        : <Toggle on={prefs[key]} label={label} onClick={() => save({ [key]: !prefs[key] })} />}
-    </Row>
-  );
-
+  const label = 'Long-term paper book';
   return (
-    <Sheet
-      title="Engine"
-      meta={`${[on('scan_enabled', true), on('auto_paper_longterm', true)].filter(Boolean).length} of 3 on`}
-      className="mt-3 sm:mt-4"
-    >
-      <p className="text-sm text-[var(--text-muted)]">
+    <Sheet title="Engine" meta={autopilot || prefs.auto_paper_longterm ? 'On' : 'Off'} className="mt-3 sm:mt-4">
+      <Row
+        label={label}
+        hint={`${autopilot ? 'Kept on while the autopilot is on. ' : ''}Runs the factor portfolio on paper with its own ₹3 lakh book: the top Nifty 200 stocks by momentum and low volatility, rebalanced at ${t.morning} on the first trading day of each month, in a liquid ETF whenever the Nifty is below its 200-day average. Stop and target checks run every ${raw.exit_check_minutes} minutes in session, and a Telegram digest follows.`}
+      >
         {autopilot
-          ? 'Feeds the autopilot: the scan and the long-term pass stay on while it is on.'
-          : <>The strategy engine on its own. Ideas from proven strategies wait for you in{' '}
-              <Link to="/portfolio" className="underline">Portfolio</Link>; turn the autopilot on and it paper-trades the rest.</>}
-      </p>
-      {switchRow(
-        'scan_enabled',
-        'Daily long-term scan',
-        `Runs after the close at ${t.daily_pass} IST over your ${prefs.universe.length} scrip and files long-term proposals.`,
-        true
-      )}
-      {switchRow(
-        'auto_paper_longterm',
-        'Long-term paper book',
-        `Runs the factor portfolio on paper with its own ₹3 lakh book: the top Nifty 200 stocks by momentum and low volatility, rebalanced at ${t.morning} on the first trading day of each month, in a liquid ETF whenever the Nifty is below its 200-day average. Also sells an approved long-term paper position at its stop or target (checked every ${raw.exit_check_minutes} minutes in session) and sends a Telegram digest.`,
-        true
-      )}
+          ? <Toggle on label={`${label}: kept on by the autopilot`} disabled />
+          : <Toggle on={prefs.auto_paper_longterm} label={label} onClick={() => save({ auto_paper_longterm: !prefs.auto_paper_longterm })} />}
+      </Row>
     </Sheet>
   );
 };

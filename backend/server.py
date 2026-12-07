@@ -14,8 +14,6 @@ from backend.auth.dependency import get_current_user
 from backend.auth.refresh_store import RefreshTokenStore
 from backend.auth.store import UserStore
 from backend.configs.settings import settings, require_jwt_secret
-from backend.runs import RunStore
-from backend.suggestions.store import SuggestionStore
 from backend.prefs import PrefsStore
 from backend.journal.store import JournalStore
 from backend.guardrails.store import GuardrailStore
@@ -85,12 +83,10 @@ async def _expand_instruments(master) -> None:
 async def ensure_collection_indexes(d) -> None:
     """Indexes for collections whose stores have no ensure_indexes of their
     own. Unique ones back upserts that otherwise race into duplicates."""
-    from backend.risk.backtest_gate import BacktestGateStore
     from backend.lab.runs import LabRunStore
     from backend.risk.kill_switch import KillSwitchStore
 
     try:
-        await BacktestGateStore(d).ensure_indexes()
         await KillSwitchStore(d).ensure_indexes()
         await LabRunStore(d).ensure_indexes()
         await d["mine_action_state"].create_index([("user_id", 1), ("action_id", 1)], unique=True)
@@ -106,9 +102,7 @@ async def ensure_collection_indexes(d) -> None:
         await d["macro_series"].create_index([("ticker", 1), ("date", -1)])
         # news_theme_weights is keyed by _id (replace_one upserts): no secondary index.
         from backend.forecast import picks as forecast_picks
-        from backend.learning import retune
 
-        await retune.ensure_indexes(d)
         await forecast_picks.ensure_indexes(d)
         from backend.forward.store import ForwardStore
 
@@ -142,11 +136,7 @@ async def startup_db_client():
     logger.info("Database connected.")
 
     hub.attach_redis(db.redis)
-    from backend.routers.trading import handle_cancel_broadcast
-    asyncio.create_task(broadcast.listen_forever(db.redis, {
-        "ws:events": handle_broadcast_event,
-        "runs:cancel": handle_cancel_broadcast,
-    }))
+    asyncio.create_task(broadcast.listen_forever(db.redis, {"ws:events": handle_broadcast_event}))
 
     master = InstrumentMaster(db.db)
     await master.ensure_indexes()
@@ -162,11 +152,7 @@ async def startup_db_client():
     # there is no user in scope. It happens when someone connects their broker
     # (see routers/broker.py), which is also when a fresh daily token exists.
 
-    await SuggestionStore(db.db).ensure_indexes()
     await PrefsStore(db.db).ensure_indexes()
-    from backend.builder import store as builder_store
-    await builder_store.ensure_indexes(db.db)
-    await builder_store.refresh(db.db)
     await JournalStore(db.db).ensure_indexes()
     await db.db["portfolio_snapshots"].create_index([("user_id", 1), ("at", -1)])
     from backend.mine.thesis import ThesisStore
@@ -195,22 +181,8 @@ async def startup_db_client():
     # Settings / System visit after a deploy is served from the cache instead of waiting.
     _BACKGROUND.add(asyncio.create_task(_warm_gateway_usage()))
 
-    # An asyncio.Task cannot outlive the process that created it, so any run
-    # still marked RUNNING belongs to a previous life of this container.
-    from backend.runs import keep_alive
-
-    runs = RunStore(db.db)
-    await runs.ensure_indexes()
-    # This worker's heartbeat first, so the sweep below (and the other
-    # worker's) never mistakes this process's runs for orphans.
-    _BACKGROUND.add(asyncio.create_task(keep_alive(db.redis)))
-    orphaned = await runs.close_orphaned(db.redis)
-    if orphaned:
-        logger.info(f"Closed {orphaned} orphaned trading run(s) from a previous process.")
-
     # Scheduler, autorun, order sweeps, guardrail monitor, Telegram poller. They move to
-    # the `jobs` process when RUN_BACKGROUND_JOBS=false (backend/jobs.py). Started after
-    # the orphan sweep so this worker's own first run is not swept with the rest.
+    # the `jobs` process when RUN_BACKGROUND_JOBS=false (backend/jobs.py).
     if settings.RUN_BACKGROUND_JOBS:
         from backend import jobs
 
@@ -218,14 +190,6 @@ async def startup_db_client():
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
-    # A clean stop drops this worker's alive key at once, so the next
-    # worker's sweep sees its runs as gone instead of waiting out the TTL.
-    try:
-        from backend.runs import ALIVE_KEY, BOOT_ID
-        if db.redis is not None:
-            await db.redis.delete(ALIVE_KEY.format(BOOT_ID))
-    except Exception as exc:
-        logger.warning("could not clear worker heartbeat: %s", exc)
     logger.info("Shutting down NeoTrade API...")
     await db.close_database_connection()
     logger.info("Database disconnected.")
@@ -269,10 +233,8 @@ from backend.routers import forward as forward_router  # noqa: E402
 app.include_router(forward_router.router, prefix=settings.API_PREFIX)
 
 from backend.routers import market_data
-from backend.routers import options as options_router
 from backend.routers import watchlist
 from backend.routers import trading
-from backend.routers import suggestions
 from backend.routers import analytics
 from backend.routers import broker
 from backend.routers import journal
@@ -280,10 +242,8 @@ from backend.routers import guardrails as guardrails_router
 from backend.routers import portfolio as portfolio_router
 
 app.include_router(market_data.router, prefix=settings.API_PREFIX, tags=["Market Data"])
-app.include_router(options_router.router, prefix=settings.API_PREFIX, dependencies=[Depends(get_current_user)])
 app.include_router(watchlist.router, prefix=settings.API_PREFIX, tags=["Watchlist"], dependencies=[Depends(get_current_user)])
 app.include_router(trading.router, prefix=settings.API_PREFIX, tags=["Trading"], dependencies=[Depends(get_current_user)])
-app.include_router(suggestions.router, prefix=settings.API_PREFIX, tags=["Suggestions"], dependencies=[Depends(get_current_user)])
 app.include_router(analytics.router, prefix=settings.API_PREFIX, tags=["Analytics"], dependencies=[Depends(get_current_user)])
 app.include_router(broker.router, prefix=settings.API_PREFIX, tags=["Broker"], dependencies=[Depends(get_current_user)])
 app.include_router(journal.router, prefix=settings.API_PREFIX, tags=["Journal"], dependencies=[Depends(get_current_user)])

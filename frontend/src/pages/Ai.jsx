@@ -110,12 +110,7 @@ const Ai = () => {
                     <div className="mt-1.5 text-[12px] tabular-nums text-[var(--text-muted)]"><span className="private">{inr(ap.deployed)} of {inr(ap.exposure_cap)}</span> cap deployed</div>
                   </div>
                 ) : <div className="mt-2 text-[12px] text-[var(--text-muted)]">No exposure cap set</div>}
-                {(ap.lab === false || ap.paused?.length > 0) && (
-                  <p className="mt-2 text-[12px] text-[var(--text-muted)]">
-                    {ap.lab === false && 'Lab off: no news entries.'}
-                    {ap.paused?.length > 0 && ` Paused on paper (losing over 30+ trades): ${ap.paused.join(', ')}.`}
-                  </p>
-                )}
+                {ap.lab === false && <p className="mt-2 text-[12px] text-[var(--text-muted)]">Lab off: no news entries.</p>}
               </>
             )}
           </Hero>

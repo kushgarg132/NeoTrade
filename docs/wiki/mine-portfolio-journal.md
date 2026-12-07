@@ -17,12 +17,12 @@ callers then treat every broker as mine (`mine or None` / `if mine`).
 
 | path | role | key symbols |
 |---|---|---|
-| backend/mine/actions.py | Builds the ranked "Needs you" list, handles dismiss and snooze, and sends stop/target alerts | `mine/actions.py::RANK`, `::build`, `::ideas` (admin-only: empty for other roles), `::_levels`, `::dismiss`, `::snooze`, `::level_alerts` (each level becomes one `exit` alert via `engine/autorun.py::_level_pass` and `alerts.alert`) |
+| backend/mine/actions.py | Builds the ranked "Needs you" list, handles dismiss and snooze, and sends stop/target alerts | `mine/actions.py::RANK`, `::build`, `::_levels`, `::dismiss`, `::snooze`, `::level_alerts` (each level becomes one `exit` alert via `engine/autorun.py::_level_pass` and `alerts.alert`) |
 | backend/mine/events.py | Results and ex-dividend dates from yfinance, plus dividends received | `events.py::refresh`, `::loop`, `::upcoming`, `::dividends_received`, `::_fetch_sync`, `::next_results` (one symbol's date within N days, fetched on demand since a buy is rarely of a held stock), `::buy_blocked` (the results rule for a buy about to be sent) |
 | backend/mine/history.py | Daily value curve `mine_daily`, replayed from journal trades; XIRR | `history.py::xirr`, `::_inputs`, `::_compute`, `::_store`, `::backfill`, `::write_all`, `::series`, `::returns` |
 | backend/mine/lots.py | FIFO lots, realised matches, broker reconciliation, split detection | `lots.py::_fifo`, `::open_lots`, `::realised`, `::unmatched`, `::split_ratio`, `::reconcile`, `::mine_trades` |
 | backend/routers/mine.py (`GET /mine/review/latest`) | The latest non-empty AI portfolio `summary` on the user's `portfolio_snapshots` as `{text, date}` (IST day); no LLM; 404 until one exists | `mine.py::latest_review` |
-| backend/reports/weekly.py | Weekly report dict (last ISO week: account vs NIFTY from `mine_daily`, AI book whole and per strategy (`ai.strategies[{strategy,n,net,wins}]`, closed this week, worst first; `ai.vs_nifty` = that net minus the same rupees in NIFTY over each trade's days, `analytics.py::nifty_same_money`, Telegram "vs the same money in NIFTY"), ideas taken vs skipped, journal net, `news` = `news_moves.week`, `grades[{grade,n,mean_excess,beat}]` = forward picks matured this week by their setup's current grade, admins only, else `[]`) + Telegram text ("AI by strategy", "Picks matured" and "News behind big moves" lines when any); Sundays from 18:00, once per user per week | `weekly.py::build`, `::_ai`, `::_grades`, `::text`, `::send`, `::last_completed`, `::parse_week`, `::week_id`, `::SEND_AT`; served by `routers/reports.py::weekly_report` |
+| backend/reports/weekly.py | Weekly report dict (last ISO week: account vs NIFTY from `mine_daily`, AI book whole and per strategy (`ai.strategies[{strategy,n,net,wins}]`, closed this week, worst first; `ai.vs_nifty` = that net minus the same rupees in NIFTY over each trade's days, `analytics.py::nifty_same_money`, Telegram "vs the same money in NIFTY"), journal net, `news` = `news_moves.week`, `grades[{grade,n,mean_excess,beat}]` = forward picks matured this week by their setup's current grade, admins only, else `[]`) + Telegram text ("AI by strategy", "Picks matured" and "News behind big moves" lines when any); Sundays from 18:00, once per user per week | `weekly.py::build`, `::_ai`, `::_grades`, `::text`, `::send`, `::last_completed`, `::parse_week`, `::week_id`, `::SEND_AT`; served by `routers/reports.py::weekly_report` |
 | backend/mine/stock.py | One-stock detail page | `stock.py::detail`, `::_verdicts`, `::_news` |
 | backend/mine/tax.py | Indian FY capital-gains estimate (pure) | `tax.py::report`, `::est_tax`, `::long_from`, `::is_long`, `::current_fy`, `STCG_RATE`, `LTCG_RATE`, `LTCG_EXEMPTION` |
 | backend/mine/thesis.py | User's why/target/stop/review_by per holding | `thesis.py::ThesisIn`, `::ThesisStore`, `SYMBOL` |
@@ -32,7 +32,7 @@ callers then treat every broker as mine (`mine or None` / `if mine`).
 | backend/portfolio/health.py | Per-stock fundamentals, trend and headlines, cached daily | `health.py::stock_health`, `::price_trend`, `::profit_trend` |
 | backend/portfolio/review.py | LLM write-up (summary, notes, plan); explains only | `review.py::write_review`, `MAX_HOLDINGS` |
 | backend/portfolio/rebalance.py | Target weights, rebalance plan, one-tap suggestion, charges, sell tax | `rebalance.py::target_weights`, `::target_gaps`, `::plan_rebalance`, `::suggest`, `::charges`, `::sell_tax`, `::plan_tax`, `::plan_after`, `::multiplier`, `DEFAULT_TARGETS` |
-| backend/portfolio/digest.py | Pulse (account right now), scoreboard, 08:45 and post-close Telegram digests | `digest.py::pulse`, `::verdicts_visible`, `::headlines_for`, `::pnl_since`, `::scoreboard`, `::send_premarket`, `::send_postclose`, `::premarket_for`, `::postclose_for` (per-user bodies, shared with `/today`), `::news_why` (reason line for a news move), `::premarket_text` (no ideas line for non-admins), `::postclose_text`, `::last_session_move`, `::_day_summary` (after each digest: Home "Your day", `summaries/day.py::generate`; `send_postclose(db, now, redis)`) |
+| backend/portfolio/digest.py | Pulse (account right now), scoreboard, 08:45 and post-close Telegram digests | `digest.py::pulse`, `::verdicts_visible`, `::headlines_for`, `::pnl_since`, `::scoreboard`, `::send_premarket`, `::send_postclose`, `::premarket_for`, `::postclose_for` (per-user bodies, shared with `/today`), `::news_why` (reason line for a news move), `::premarket_text`, `::postclose_text`, `::last_session_move`, `::_day_summary` (after each digest: Home "Your day", `summaries/day.py::generate`; `send_postclose(db, now, redis)`) |
 | backend/portfolio/news_moves.py | What news moved your money (news plan N1.5/N1.6, display only, no LLM): Today's big moves (beyond ±2% vs NIFTY, NIFTY from the ingest macro feed, or the top 3 rupee movers) matched to the strongest SCORED material item (matching impact >= `MATERIALITY_THRESHOLD`) on the stock or its Nifty 200 sector since the previous session's 15:30 close; the weekly part (movers beyond ±4% vs NIFTY from stored closes, up to 2 items each, top 5 themes over held names/sectors, the latest `news_accuracy` 5d COMPANY/SECTOR hit rates, excess measure preferred, or None) | `news_moves.py::big_moves`, `::causes`, `::attribute`, `::themes`, `::accuracy_line`, `::today`, `::week`, `::BIG_PCT`, `::WEEK_BIG_PCT` |
 | backend/journal/store.py | `journal_trades` / `journal_notes` persistence | `journal/store.py::JournalStore.add_trades`, `.list_trades`, `.notes_for`, `.set_note` |
 | backend/journal/roundtrips.py | Groups fills into round trips; instrument kind (pure) | `roundtrips.py::build_round_trips`, `::daily_pnl`, `::instrument_kind`, `::underlying_of` |
@@ -89,7 +89,7 @@ callers then treat every broker as mine (`mine or None` / `if mine`).
 - `guardrail_events`: `_id = "{user}:{day}:{breach key}"`, inserted with `$setOnInsert`. Index `(user_id, day)`.
   `alert_channels`: `_id = user_id`, `telegram_chat_id` (one chat links to one user: `set_telegram_chat` unlinks it from any other user), `telegram_bot_token` (Fernet-encrypted),
   `telegram_bot_username` (`guardrails/store.py`).
-- Read only from this area: `suggestions` (ideas, candidates), `paper_trades` (idea exits, AI book P&L),
+- Read only from this area: `paper_trades` (idea exits, AI book P&L),
   `news_items`, `users.role`, `chat_actions`, `autopilot_log`, `broker_credentials`.
 
 **Redis**
@@ -163,7 +163,6 @@ callers then treat every broker as mine (`mine or None` / `if mine`).
     - open `<user>:mine` paper_trades with `alerted`
     - snapshot `verdict_worse` (a turn to SELL on a held name carries a SELL `ticket` for the held quantity at the mark, else `{type: stock}`), `overweight` and `add` (via `rebalance.target_gaps`/`suggest`); `bad_news` (only when `accuracy.news_direction_trusted`) carries the article `url`
     - negative-direction headlines
-    - proven ideas (`risk/paper_gate.py::for_mine`)
     - `review_by` due dates
     - events within 7 days
     - LTCG within 30 days and the Jan–Mar `harvest` (from `tax.report`)
@@ -183,7 +182,7 @@ callers then treat every broker as mine (`mine or None` / `if mine`).
        stock bought today (`mine/events.py::next_results`, fetched on demand) when `rules.py::results_days` is on.
        Breach `results_buy:<trip>` when a LONG STOCK trip is within `no_buy_before_results_days` of results (`::results_block`).
        The same rule refuses a BUY before it is sent: `mine/events.py::buy_blocked` in `chat/actions.py::_order_checks`
-       (chat and the order ticket) and `routers/suggestions.py::_approve_equity_live`. Unknown date (fetch failed) = allowed.
+       (chat and the order ticket). Unknown date (fetch failed) = allowed.
     3. A `daily_loss` breach calls `KillSwitchStore.trip` (idempotent) first, then each breach is deduped with
        `GuardrailStore.record`. A failed trip raises before the record, so the next tick retries trip, alert and square-off.
     4. `_alert` publishes to the socket and Telegram; each is wrapped on its own, so a failed publish or alert never skips the square-off. `digest._users` also includes users with queued alert rows (watchlist-only).
@@ -207,8 +206,7 @@ callers then treat every broker as mine (`mine or None` / `if mine`).
       link `/lab/handbook`, guarded so a failing check never blanks the list)
     - `_mine_actions` top 3, plus the total
     - `scoreboard` (admin only)
-    - `proposals_total`
-    - `_autopilot` (`capital` = `account_size`, `exposure_cap` = `max_exposure`, `deployed` at entry prices, `lab` = `AppSettingsStore.get_lab_enabled`, `paused` = `learning_state.paused` via `adapt.load_rules`)
+    - `_autopilot` (`capital` = `account_size`, `exposure_cap` = `max_exposure`, `deployed` at entry prices, `lab` = `AppSettingsStore.get_lab_enabled`)
     - `_setup` (6 steps)
     - `_backdrop`
 
@@ -229,7 +227,7 @@ callers then treat every broker as mine (`mine or None` / `if mine`).
 
 ## Invariants
 
-- The review's write-up and the AI rebalance's reasons are checked against the figures given to the model (`ai/grounding.py::check_fields`: unsupported figures and raw codes). The review retries once; the rebalance, which a user waits on, only drops the sentence. `portfolio/review.py::review_context` adds lots, tax, thesis, next results, XIRR and `accuracy.py::news_trust`; each source that fails is left out.
+- The review's write-up is checked against the figures given to the model (`ai/grounding.py::check_fields`: unsupported figures and raw codes) and retried once. Its calls are SELLs of held stocks only (`review.py::valid_calls`); the prompt no longer offers stocks to add (v3, 2026-12-07). `portfolio/review.py::review_context` adds lots, tax, thesis, next results, XIRR and `accuracy.py::news_trust`; each source that fails is left out.
 - The plan's `calls` go on the forward record (`review.py::record_calls`: `source="review"`, name = prompt id, 60 trading days, a call still open is not repeated). Never gates money. SELL only of held stocks, BUY only from candidates (`valid_calls`).
 - `service.py::mark_funds` makes a holding ETF when its instrument's name says ETF or BEES: brokers report ETFs as equity and `brokers/holdings.py::kind_of` only reads the symbol.
 - `mine/events.py::_drop_moved_dates`: when the calendar gives a future date of a kind, other future rows of that kind with no amount are deleted, so a moved results date does not show twice. An empty calendar deletes nothing.
@@ -259,8 +257,6 @@ callers then treat every broker as mine (`mine or None` / `if mine`).
 - **A logged-out broker keeps its holdings.** `portfolio/service.py::fetch_holdings` carries the previous `raw_holdings` for
   every broker not read now.
 - **No stale day move.** `portfolio/service.py::quoted` never uses a days-old row's own close as today's base.
-- **Ideas shown for Mine come only from proven strategies.** This is enforced by `risk/paper_gate.py::for_mine`, in
-  `mine/actions.py::ideas`, `digest.send_premarket` and `portfolio.py::_candidate_symbols`.
 - **The journal is idempotent.** `_id = user:broker:trade_id`, insert-only. Note ownership is checked by the prefix
   (`set_round_trip_note` returns 404 otherwise).
 - **Telegram safety.** Only private chats (positive id) are accepted (`_poll_bot`). Bot tokens are Fernet-encrypted
@@ -302,10 +298,9 @@ All routes are mounted under `settings.API_PREFIX` (`/api/v1`) with `get_current
 | POST /journal/import/upstox-history | `::import_upstox` | user | `{imported,fetched,skipped_synced_days}`; 409 if not logged in, 502 if Upstox fails |
 | GET /journal/round-trips/{id} | `::get_round_trip` | user (404 if not the caller's) | the `round_trips[]` row plus `fills[{side,quantity,price,traded_at}]`, `insights[]` (findings whose `trip_ids` include it; `insights.py::_finding` now emits `trip_ids`) |
 | PUT /journal/round-trips/{id}/note | `::set_round_trip_note` | user (owner prefix) | `{note,tags}` |
-| GET /journal/learning | `::get_learning` | user | `backend/learning/report.py::snapshot` |
 | GET /journal/beta-metrics | `routers/journal.py::get_beta_metrics` | admin | `beta.py::beta_metrics` keys |
 | GET /journal/beta-users | `routers/journal.py::get_beta_users` | admin | list of `{name, email, created_at, last_open}`; both dates are IST days, `last_open` null if never opened |
-| GET /today | `routers/today.py::today` | user | `market,accounts,live_armed,kill_switch,pulse,needs_you,mine_actions,mine_actions_total,scoreboard,proposals_total,ai_activity,autopilot,setup,backdrop,errors` |
+| GET /today | `routers/today.py::today` | user | `market,accounts,live_armed,kill_switch,pulse,needs_you,mine_actions,mine_actions_total,scoreboard,ai_activity,autopilot,setup,backdrop,errors` |
 | GET /today/attention | `::attention` | user | `{count, accounts, kill_switch, ai_stopped, live_armed}` (`ai_stopped` = `::_ai_stopped`: `autopilot_state.tripped_day` is today, the autopilot's own loss trip; also a `needs_you` item `ai_loss_limit`): `count` is `_needs_you` only; the rest feed the shell's status strip (`components/layout/StatusStrip.jsx`) |
 
 ## Gotchas and known issues

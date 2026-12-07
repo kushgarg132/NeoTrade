@@ -1,10 +1,6 @@
-"""Turning an approved suggestion into a position: on paper, or for an option
-proposal the user approves live, a real order with their broker.
-
-The engine's own execution path fills against the bar it is currently
-processing; an approval arrives out of band, minutes or hours later, so this
-fills against a fresh mark instead. Everything downstream -- costs, the
-ledger, the trade lifecycle -- is the same code the runner uses.
+"""Booking an order: on paper at a fresh mark (`fill_on_paper`), or live with the
+user's broker (`execute_live_order`). Used by the autopilot, the factor book and chat.
+Costs, the ledger and the trade lifecycle are shared with every other fill.
 """
 
 import asyncio
@@ -15,15 +11,14 @@ from typing import Optional
 
 from backend.core.models import Fill, Order, Side
 from backend.engine.execution.live_order_store import LiveOrderStore
-from backend.instruments.models import Instrument
 from backend.engine.execution.costs import fill_costs
 from backend.engine.persistence import LedgerStore
 from backend.engine.portfolio import Portfolio
 
 logger = logging.getLogger(__name__)
 
-# How long an approve-live request waits for the broker to fill a MARKET
-# option order: one status check a second.
+# How long a live order waits for the broker to fill a MARKET order:
+# one status check a second.
 LIVE_FILL_CHECKS = 5
 
 
@@ -80,25 +75,6 @@ async def _book(ledger: LedgerStore, fill: Fill) -> None:
 
     await ledger.on_fill(fill, quantity_before, portfolio.positions[fill.symbol])
     await ledger.snapshot_positions(portfolio.positions)
-
-
-async def execute_option_suggestion_live(
-    suggestion: dict, ledger: LedgerStore, adapter, contract: Instrument, orders: LiveOrderStore,
-) -> tuple[Order, str, float]:
-    """Places an approved option proposal as a real MARKET order with the
-    user's broker, then checks its status for up to LIVE_FILL_CHECKS
-    seconds. Whatever filled is booked as a live fill at the broker's own
-    average price, net of the same modelled charges as a paper fill.
-    Returns the order, the broker's last status, and the quantity filled.
-
-    An order still working after the checks stays in live_orders as
-    pending; engine/sweeps.py books its fill later."""
-    order = Order(
-        id=str(uuid.uuid4()), symbol=suggestion["symbol"], side=Side(suggestion["side"]),
-        quantity=suggestion["quantity"], order_type="MARKET", limit_price=None, product="NRML",
-        contract=contract, suggestion_id=suggestion.get("id"), strategy_name=suggestion.get("strategy"),
-    )
-    return await execute_live_order(order, ledger, adapter, orders, suggestion.get("strategy") or "")
 
 
 async def execute_live_order(

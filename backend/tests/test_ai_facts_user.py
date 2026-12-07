@@ -7,7 +7,7 @@ from backend.ai.facts import FACTS
 from backend.ai.facts import user as facts
 from backend.tests.test_datalayer_news import FakeRedis
 
-USER = {"portfolio", "positions", "strategy_library", "learning", "journal"}
+USER = {"portfolio", "positions", "journal"}
 
 
 @pytest.fixture

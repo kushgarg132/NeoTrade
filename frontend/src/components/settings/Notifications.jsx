@@ -8,7 +8,7 @@ import { detailToText } from '../../utils/errors';
 import api, { endpoints, getPreferences } from '../../utils/api';
 
 const INSTANT = [['exit', 'Exit and sell signals'], ['money', 'Money moved'], ['news_breaking', 'Breaking news on holdings'], ['action', 'Needs your action']];
-const DIGEST = [['ideas', 'New ideas'], ['stale_ideas', 'Expiring ideas'], ['news', 'Other news'], ['learning', 'Strategy learning'], ['review', 'Weekly review'], ['autopilot_refused', 'Autopilot refusals']];
+const DIGEST = [['news', 'Other news'], ['learning', 'Factor portfolio'], ['review', 'Weekly review'], ['autopilot_refused', 'Autopilot refusals']];
 const IMPACT = [5, 6, 7, 8, 9].map((n) => [n, `${n}/10`]);
 
 const Notifications = () => {

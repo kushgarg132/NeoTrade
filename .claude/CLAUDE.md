@@ -4,10 +4,10 @@ The discipline layer on top of an Indian trader's own broker (Kite / Upstox / An
 an auto-imported trade journal, behaviour findings over it, and self-set guardrails
 (`backend/journal/`, `/journal`). Nothing sold here is advice — see `PRODUCT.md`.
 
-A strategy engine also exists as a secondary, free feature: it emits fully-formed trades —
-size, entry, stop, target, the rule codes that fired, and a composite score — then either
-executes them (intraday) or routes them to an approval inbox (long-term), per strategy on
-paper or live.
+A separate AI broker account runs a fenced autopilot (the weekly rotation) and paper books
+(factor portfolio, Picks). The strategy engine, its approval inbox, Learning and the Strategy
+builder were deleted on 2026-12-07: none showed an edge after charges
+(`docs/audits/2026-12-07-reliability-audit.md`).
 
 FastAPI + MongoDB + Redis backend on this VM; React 19 + Vite frontend on Vercel.
 
@@ -61,23 +61,23 @@ System, Data, Trading, AI, News, Journal, UI, Ops, Product.
   at `backend/scoring/composite.py:15,25-30`. Not a convention — enforced and tested.
 - **AI cannot rescue a trade the rules did not support.** `RULE_FLOOR = 0.45`;
   `score_intent()` returns `None` below it.
-- **Exactly one conviction formula exists.** Any new idea source emits `Intent` and is scored
-  by `composite.py`. Never add a second blend.
+- **Exactly one conviction formula exists.** Any idea source scores through `composite.py`
+  (today: the portfolio rules and research). Never add a second blend.
 - **Every intent carries non-empty `reason_codes`.** A trade with no explanation cannot exist.
 - **Every per-account record carries `user_id`.** This app is multi-user; nothing may be
   keyed on "the operator".
-- **Position sizing lives in `size_intents` + `RiskRules`, never inside a strategy.**
-- The daily loss kill-switch (`backend/risk/kill_switch.py`) and the backtest gate
-  (`backend/risk/backtest_gate.py`) are enforced in code, not by discipline. Do not add a
+- The daily loss kill-switch (`backend/risk/kill_switch.py`) and the real-money second tap
+  (`backend/risk/live_confirm.py`) are enforced in code, not by discipline. Do not add a
   code path that routes around either.
-- **The AI account's autopilot is the one exception to the backtest gate and to "model output
-  never places an order".**
+- **The AI account's autopilot is the one exception to "model output never places an order"**
+  (it needs no tap).
   Exception (user-approved 2026-10-04): `backend/autopilot/` may place orders without a user tap
   on the broker whose role is `ai` (`backend/brokers/roles.py`) only, after `autopilot/fence.check`
   passes; the kill switch still applies, and nothing may route an AI order to the user's own
   (`mine`) account. See `docs/superpowers/specs/2026-10-04-dual-broker-accounts-design.md`.
   Since 2026-11-02 (owner-approved) the autopilot's only entry source is the weekly rotation
-  (`backend/autopilot/rotation.py`); engine, news and Picks proposals no longer reach it.
+  (`backend/autopilot/rotation.py`); Picks trade it on paper only. The fence still refuses an
+  `engine`/`news` entry without a passing `strategy_backtests` row, though nothing sends one.
   News only vetoes rotation buys (bad sentiment, results due); news exits are shadow-logged only.
   The fence's regime rule (risk-off halves the cap; a high-impact event within 30 min blocks
   all entries) only ever tightens. See `docs/superpowers/specs/2026-11-02-rotation-autopilot-design.md`.

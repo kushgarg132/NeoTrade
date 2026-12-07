@@ -4,10 +4,9 @@ import { MIN_N } from './forward.js';
 /** The scorecard row for one strategy, or null when it has no trades yet. */
 export const strategyRow = (card, name) => (card?.strategies || []).find((s) => s.strategy === name) || null;
 
-/** Parked wins, then paused (autopilot.paused names), then the forward proven badge. */
-export const strategyStatus = ({ row, badge, paused, name }) => {
+/** Parked wins, then the forward proven badge. */
+export const strategyStatus = ({ row, badge }) => {
   if (row?.parked) return { label: 'Parked', tone: 'neutral' };
-  if (name && (paused || []).includes(name)) return { label: 'Paused', tone: 'loss' };
   return badge?.tone === 'success' ? { label: 'Proven', tone: 'success' } : { label: 'Unproven', tone: 'neutral' };
 };
 
