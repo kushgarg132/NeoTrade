@@ -247,3 +247,114 @@ Known limits:
 - The rotation reads yfinance directly (`factor/data.py`), so it does not get these corrections.
 - The 2025-03-18 stale day is flagged but not repaired.
 - Data before 2024-07-08 is unchecked, because the UDiFF bhavcopy starts then.
+
+## Phase 4: trim (proposal, nothing deleted until the owner approves)
+
+How each item was checked:
+- Line counts include the item's tests and its frontend.
+- "Last ran" is the newest document the item wrote.
+- Each item's symbols were grepped across the whole tree, tests included.
+
+| # | Item | Lines | Last ran / use | Running cost | Why it can go | Proposal |
+|---|---|---|---|---|---|---|
+| D1 | Weekly strategy builder: `backend/builder/`, `components/strategies/` (MyStrategies, NewStrategySheet), `builder_runs`, `built_strategies` | 968 + 1,289 tests + 311 UI | 2026-10-16; gated by Lab, which is off | none while Lab is off | No built strategy has a forward record. It is an LLM idea source behind the 10-24 gate | Delete |
+| D2 | Nightly learning and monthly re-tune: `backend/learning/`; `strategy_hypotheses`, `strategy_retunes`, `retune_runs`, `learning_changes` (0 rows), `learning_state` | 824 + 678 tests | 2026-10-07 | none while Lab is off | Tunes strategies that show no edge (1.4). An LLM writes the hypotheses | Delete |
+| D3 | Intraday engine: `strategies/intraday/` (10 strategies), `engine/autorun.py`, `engine/session.py`, `trading_runs` | 692 + 179 tests + 310 | 15 runs in total, the last on 2026-10-16; Lab gate | heartbeat only | Paper only, no forward record, and the 10-24 audit found no edge | Delete strategies and autorun. **Ask first** about `engine/runner.py` (730) and `engine/execution/` (536): they are order paths |
+| D4 | Options: `backend/options/`, `orb_options.py`, `longterm/cash_secured_put.py`, `routers/options.py`, `pages/OptionChain.jsx`, `close_expired_option_positions` in the daily pass | 454 + 73 + 233 UI + 653 tests | Lab page; no options trades in the journal | one daily-pass step | Unused by the owner's book | Delete |
+| D5 | `AnalystVerdictStrategy`: `ai/analyst_verdict.py`, `strategies/longterm/analyst_verdict.py`, `scheduler.py::_refresh_analyst_verdicts` | 147 + hook | last suggestion 2026-10-19 (82 in total, 11 scored) | 0.7 LLM calls a day for 10 cached verdicts nobody reads | An AI idea source with no record | Delete |
+| D6 | AI rebalance: `portfolio/ai_rebalance.py`, `POST /portfolio/rebalance/ai`, its UI button | 122 + 112 tests | about 0 calls in 27 days | none | The formula plan already covers it | Delete |
+| D7 | Orphan collections that no code reads or writes: `insider_trades` (22,946 rows, 3.8 MB, last write 11-17), `delivery` (4,144 rows, 19.9 MB), `trade_plans` (14), `plan_scorecards` (6) | 0 | none | disk | Left behind by retired code | Dump to `~/backups`, then drop |
+| D8 | News backfill: `datalayer/backfill_news.py`, `news_history` (129 MB), `news_history_outcomes` (38 MB), `news_history_fetch` | 368 | finished 2026-10-26 | none | A one-off study. Its small edge is suspect (possible look-ahead, 1.3) | Dump, then drop the collections and the script |
+| D9 | The daily scan's long-term suggestion strategies: `macd_crossover`, `technical_breakout`, `mean_reversion`, `quality_momentum`, `breakout` | (keep the code) | about 20 suggestions a day | the daily pass | Forward record -1.9% vs Nifty, t -1.96, n 82 (1.4) | **Park** (stop the scan's suggestions) until 100 scored, rather than delete |
+| D10 | LLM news triage and scoring (`news.triage`, `news.score`) | swap, not delete | 89 calls a day | 61% of all LLM calls | No lift over rules (Phase 2) | Replace with the rule triage and the lexicon |
+
+D1 to D8 total about 7,400 lines (code, tests and UI). D3's order paths are left out until the owner answers.
+
+## Phase 5: recommendations, ranked by impact over effort
+
+### 1. Trust
+
+1. **Public track-record page** (impact high, effort S).
+   - `forward_records` already timestamps every call before its outcome. Make the collection append-only: a write after `scored_at` is refused.
+   - Publish a daily hash of the day's calls, so an edit would show.
+   - Show every source with n, its baselines (Nifty, equal-weight, random), and the label "Experimental" until n is 100.
+2. **Data provenance on every number** (high, S).
+   - Show `bars:nse_check` (closes vs NSE) and the `bar_corrections` count on the Data page.
+   - Every price shows its source and its "as of" time; 6 pages still have neither (1.8).
+3. **Calibration** (medium, M). Show grade A/B/C against the realised hit rate, with n, once each grade has 30 scored calls. Until then, say "not enough data".
+
+### 2. Edge and profit
+
+Nothing has shown an out-of-sample edge net of costs:
+- Picks: n = 9 and 9.
+- Suggestions: -1.9% vs Nifty (t -1.96).
+- News direction: no edge.
+- Rotation: negative skill in the backtest.
+- Analyst verdicts: silent.
+
+Recommendations:
+- **Double down** on what pays with no edge needed: the journal, the discipline findings, the guardrails and the portfolio review. Keep measuring Picks until n = 100.
+- **Drop** news direction as a signal, analyst verdicts and the intraday strategies (D3, D5, D10).
+- **Park** the suggestions (D9).
+
+The cheapest way to an edge is to remove costs and mistakes: charges imported from contract notes (net P&L), tax-aware exits, and guardrails that stop revenge trades. The journal can measure each of these on the owner's own trades.
+
+### 3. A premium product inside "tool / analytics" (no RA registration, owner decision 2026-10-18)
+
+SEBI context:
+- The RA regulations need registration for research or recommendations on specific securities given for a fee.
+- The 2024 amendment adds disclosure of AI use; the RA stays responsible for AI output.
+- SEBI's RA FAQs say AI-generated research must carry the RA's registration details, and that aggregators using algorithmic or AI tools come under oversight.
+- A Research Analysts (Amendment) Regulations 2026 is in force from 2026-11-09; read it before launch.
+
+| Stays a tool (sellable) | Crosses the line (needs RA, or must stay free and admin-only) |
+|---|---|
+| Journal auto-import, P&L net of charges, tax lots, LTCG timing facts | Picks shown to paying users as buy ideas |
+| Behaviour findings on the user's own trades (overtrading, revenge, holding losers) | Holdings verdicts worded hold/add/trim/sell (today `portfolio_verdicts: admin`, so keep them admin-only) |
+| Guardrails the user sets (loss limits, cooldowns, max trades) | The review's sell/trim/add plan and the stock note's AI "view" |
+| Screeners on criteria the user defines, and charts | Suggestions, the rotation autopilot for anyone but the owner (adds PMS issues) |
+| Portfolio analytics (concentration, sector, drawdown, vs Nifty), no actions | AI chat that names a security to buy or sell |
+
+Pricing tiers (to be tested, not measured):
+- **Free:** one broker, journal, basic findings.
+- **Pro, about ₹299–499 a month:** all brokers, guardrails with Telegram alerts, review analytics, tax and charges.
+- **B2B:** the Picks engine as software for registered analysts, who carry the RA duty (the 10-18 direction).
+
+### 4. Open source to reuse
+
+| Library | Use here | Licence | Maintenance | Advice |
+|---|---|---|---|---|
+| jugaad-data | NSE bhavcopy as the EOD source | public-domain (YOLO) | releases into 2026, one maintainer | Use for EOD bars instead of Yahoo. This removes the Yahoo artifacts at the root. `bar_checks.fetch` already does the same in 15 lines, so adopt it only if more NSE endpoints are needed |
+| pandera | Validate `daily_bars` and journal frames (types, OHLC order, no holiday dates) | MIT | active | Adopt at `bars.write` and the journal imports |
+| quantstats / empyrical-reloaded | Track-record metrics (Sharpe, drawdown, tearsheets) | Apache-2.0 | empyrical-reloaded 0.5.12 (2025); quantstats releases are irregular | Use empyrical-reloaded for metrics in place of `lab/metrics.py` |
+| backtesting.py | Single-strategy backtests | AGPL-3.0 | 0.6.x | Avoid in a paid product (copyleft) |
+| vectorbt (open source) | Vectorised backtests, walk-forward | Apache-2.0 + Commons Clause | PRO version is paid and current | Avoid: you may not sell a product that consists mainly of it; the engine already does walk-forward |
+| pandas-ta | Indicators | MIT | the original announced archiving unless funded by 2026-07-01; forks exist (pandas-ta-classic) | Keep `strategies/indicators.py` (small, tested) |
+
+### 5. Large changes worth making
+
+| Change | Cost | Risk |
+|---|---|---|
+| Switch EOD bars to the NSE bhavcopy (jugaad-data or `bar_checks.fetch`), keep Yahoo only for history before 2024-07 | M (1–2 days) | Splits must then be adjusted from NSE corporate actions; `bar_checks` already holds the comparison |
+| Rotation and factor read `daily_bars`, not yfinance, so they get the corrections | S–M | backtest results change; rerun the rotation study |
+| Replace news triage and scoring with rules (D10) | M | feed quality: the rule keeps 77% vs 64%; needs a short manual review of a sample |
+| Import contract-note charges, so P&L is net | M | depends on the broker's statement format |
+| Point-in-time universe for backtests (survivorship) | L | needs historical index membership, partly in `forecast/members.py` |
+| Public track-record page with a published hash | M | none to money; exposes a weak record publicly, which is the point |
+
+## Final summary
+
+| Flow | Status before | Status after | Evidence |
+|---|---|---|---|
+| Recent prices | OK | OK, now checked every pass | `bars:nse_check` vs bhavcopy; failure "Bars differ from NSE" (127294e) |
+| Historical prices | WRONG | OK since 2024-07-08 except TMPV; earlier data unchecked | TRENT and CONCOR corrected, 5 demergers recorded, 327 holiday bars deleted, RAYMOND bad bar flagged (Phase 3, fix 5) |
+| Holdings vs ledger | WRONG | OK | `-EQ` stripped (5383bc5), gap import (d92a411), recon against journal quantities (a88c729); every holding reconciles |
+| Realised P&L, charges | UNPROVEN | UNPROVEN | charges not imported (recommendation 5) |
+| News direction | UNPROVEN (gated) | UNPROVEN, labelled experimental | lexicon = LLM on the same 3,164 items, no forward edge (Phase 2) |
+| Picks, suggestions, verdicts | UNPROVEN | UNPROVEN, labelled experimental | n 0–82, behind the Nifty; "Experimental, no track record yet" (a72d500) |
+| Backtests | OK (determinism), WRONG (provenance) | OK (determinism), provenance fixed for new runs | `code_sha` from `GIT_SHA` in every image (35e8745) |
+| Order gates | OK | OK | 5 call sites fenced; no AI path to sizing or orders (Phase 2) |
+| Autopilot trip in UI | WRONG | OK | Today item and status alert (ee5de66) |
+| Daily pass | WRONG | OK | same-day retry, then an admin alert (abc061b) |
+| UI freshness | UNPROVEN | UNPROVEN | 6 pages without labels (recommendation 1.2) |
+| AI calls | not measured | measured | 13 call sites; keep the filing impact, chat, notes; replace triage and scoring (Phase 2) |
