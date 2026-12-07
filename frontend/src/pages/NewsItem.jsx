@@ -6,7 +6,7 @@ import PageHeader from '../components/ui/PageHeader';
 import Empty from '../components/ui/Empty';
 import ErrorLine from '../components/ui/ErrorLine';
 import Skeleton from '../components/ui/Skeleton';
-import Badge from '../components/ui/Badge';
+import Badge, { Experimental } from '../components/ui/Badge';
 import useStored from '../hooks/useStored';
 import { endpoints } from '../utils/api';
 import { pct, tone } from '../components/ui/format';
@@ -109,7 +109,7 @@ const NewsItem = () => {
             <p className="mt-1 text-[12px] text-[var(--text-muted)]">{formatDateTime(data.published_at)}</p>
             {data.event && data.event !== data.title && (
               <div className="mt-4 rounded-[16px] bg-[var(--surface-2)] p-3">
-                <p className="text-[12px] font-medium text-[var(--text-muted)]">AI read</p>
+                <p className="flex flex-wrap items-center gap-2 text-[12px] font-medium text-[var(--text-muted)]">AI read <Experimental /></p>
                 <p className="mt-0.5 text-[15px] leading-snug text-[var(--text)]">{data.event}</p>
                 {data.themes?.filter((t) => t !== 'other').length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-1.5">{data.themes.filter((t) => t !== 'other').map((t) => <Badge key={t}>{t}</Badge>)}</div>

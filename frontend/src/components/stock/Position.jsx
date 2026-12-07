@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import Badge from '../ui/Badge';
+import Badge, { Experimental } from '../ui/Badge';
 import { REASONS } from '../../utils/mine';
 import { reasonFact } from '../../utils/verdict';
 import Card from '../ui/Card';
@@ -161,10 +161,11 @@ const Position = ({ symbol, pos, mine, status, sold, price, onReload, onDetails 
           {v?.current && (
             // The verdict lives here, once: badge, since, its first reason with the figure, and the way to every reason.
             <div className="mt-4 pt-3 border-t border-[var(--border)]">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[13px] font-semibold text-[var(--text-muted)]">Our verdict</span>
                 <Badge kind={verdictKind(v.current)}>{verdictLabel(v.current)}</Badge>
                 {v.since && <span className="text-[13px] text-[var(--text-muted)]">since {day(v.since)}</span>}
+                <Experimental />
               </div>
               {first && <p className="mt-1.5 text-[14px] font-medium text-[var(--text)]">{REASONS[first] || first.replace(/_/g, ' ')}</p>}
               {fact && <p className="private text-[13px] tabular-nums text-[var(--text-muted)]">{fact}</p>}

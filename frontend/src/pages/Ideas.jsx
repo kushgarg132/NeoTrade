@@ -7,7 +7,8 @@ import Hero from '../components/ui/Hero';
 import Empty from '../components/ui/Empty';
 import Skeleton from '../components/ui/Skeleton';
 import ErrorLine from '../components/ui/ErrorLine';
-import Badge from '../components/ui/Badge';
+import Badge, { Experimental } from '../components/ui/Badge';
+import { isExperimental } from '../utils/forward';
 import Button from '../components/ui/Button';
 import Term from '../components/ui/Term';
 import { pct } from '../components/ui/format';
@@ -70,7 +71,7 @@ const Ideas = () => {
               {scored
                 ? <><span><b className="font-semibold text-[var(--text)]">{Math.min(scored, FORWARD_NEEDED)} of {FORWARD_NEEDED}</b> scored</span><span aria-hidden="true">·</span><span>{pct(rec.win_rate, { dp: 0 })} ended up</span></>
                 : <span>No pick scored yet: the record starts when the first one reaches its due date.</span>}
-              {rec?.status === 'unproven' && <Badge kind="unproven">Unproven</Badge>}
+              {isExperimental(rec?.status) && <Experimental />}
             </p>
           )}
         >
@@ -80,7 +81,7 @@ const Ideas = () => {
           </p>
         </Hero>
 
-        <Lane id="holdings" title="Decide on your holdings" count={nHold}>
+        <Lane id="holdings" title="Decide on your holdings" count={nHold} note={<Experimental />}>
           {acts.loading ? <div className="pb-4"><Skeleton rows={3} /></div>
             : acts.error ? <div className="pb-4"><ErrorLine message="Could not load your holdings alerts." onRetry={acts.reload} /></div>
             : <HoldingActions actions={acts.data} onChanged={() => { acts.reload(); fresh.reload(); }} />}

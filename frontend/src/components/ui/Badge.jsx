@@ -1,4 +1,5 @@
 import React from 'react';
+import { EXPERIMENTAL } from '../../utils/forward';
 
 const KINDS = {
   proven: 'bg-[var(--gain-wash)] text-[var(--gain)]',
@@ -15,5 +16,8 @@ const Badge = ({ kind = 'neutral', children }) => (
     {children}
   </span>
 );
+
+/** The label for an output with no proven forward record. */
+export const Experimental = () => <Badge kind="unproven">{EXPERIMENTAL}</Badge>;
 
 export default Badge;

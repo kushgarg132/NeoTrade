@@ -20,7 +20,7 @@ import { nextSort, sortHoldings, whyLine, dayFraction, allocation, MARKET_WHY } 
 import { stockPath } from '../../utils/stocks';
 import { formatDateTime, formatQuantity } from '../../utils/formatters';
 import { cn } from '../../utils/cn';
-import Badge from '../ui/Badge';
+import Badge, { Experimental } from '../ui/Badge';
 import { hasNews, newsToday, tone as newsTone } from '../../utils/news';
 import { useNewsTrust } from '../../hooks/useNewsTrust';
 import StockIcon from '../ui/StockIcon';
@@ -228,8 +228,9 @@ const HoldingsTab = () => {
           />
         ) : (
           <>
-            <p className="text-[13px] text-[var(--text-muted)] mb-3">
-              {asOf ? `Holdings as of ${formatDateTime(asOf)}. Broker logged out: priced from market quotes.` : `${all.length} holdings · ${formatDateTime(snapshot.at)}`}
+            <p className="text-[13px] text-[var(--text-muted)] mb-3 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span>{asOf ? `Holdings as of ${formatDateTime(asOf)}. Broker logged out: priced from market quotes.` : `${all.length} holdings · ${formatDateTime(snapshot.at)}`}</span>
+              {Object.keys(counts).length > 0 && <span className="inline-flex items-center gap-1.5">Verdicts: <Experimental /></span>}
             </p>
             <Allocation rows={all} />
             <div className="mb-2">

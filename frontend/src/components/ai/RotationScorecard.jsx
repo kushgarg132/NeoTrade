@@ -1,7 +1,7 @@
 import React from 'react';
 import Card from '../ui/Card';
 import Stat from '../ui/Stat';
-import Badge from '../ui/Badge';
+import Badge, { Experimental } from '../ui/Badge';
 import Skeleton from '../ui/Skeleton';
 import ErrorLine from '../ui/ErrorLine';
 import useStored from '../../hooks/useStored';
@@ -19,7 +19,7 @@ const RotationScorecard = () => {
   if (!card) return null;
   const veto = vetoLine(card.vetoes);
   return (
-    <Card title="Rotation record" action={<Badge kind={card.live_ready ? 'proven' : 'paper'}>{card.live_ready ? 'Live gate met' : 'Paper'}</Badge>}>
+    <Card title="Rotation record" action={card.live_ready ? <Badge kind="proven">Live gate met</Badge> : <span className="flex flex-wrap justify-end gap-1.5"><Experimental /><Badge kind="paper">Paper</Badge></span>}>
       <p className="mb-3 text-[13px] text-[var(--text-muted)]">Since {card.since} · {card.days} days</p>
       <Versus rows={versusRows(card)} />
       <div className="mt-4 grid grid-cols-2 gap-3">

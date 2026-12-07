@@ -17,3 +17,12 @@ test('no row means no badge', () => {
   assert.equal(badgeFor(rows, 'engine', 'zzz'), null);
   assert.equal(badgeFor(undefined, 'engine', 'b'), null);
 });
+
+import { EXPERIMENTAL, isExperimental } from './forward.js';
+
+test('anything not proven is labelled experimental, including no record at all', () => {
+  assert.equal(EXPERIMENTAL, 'Experimental, no track record yet');
+  assert.equal(isExperimental('unproven'), true);
+  assert.equal(isExperimental(undefined), true); // no pick scored yet: the old badge showed nothing
+  assert.equal(isExperimental('proven'), false);
+});

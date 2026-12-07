@@ -2,7 +2,7 @@ import React from 'react';
 import Card from '../ui/Card';
 import Skeleton from '../ui/Skeleton';
 import ErrorLine from '../ui/ErrorLine';
-import Badge from '../ui/Badge';
+import Badge, { Experimental } from '../ui/Badge';
 import StockFlags from '../analysis/StockFlags';
 import TradingLevels from '../analysis/TradingLevels';
 import TechGauge from './TechGauge';
@@ -20,7 +20,7 @@ const DetailsTab = ({ mine, quick, reloadQuick }) => {
   return (
     <div className="space-y-3">
       {v?.current && (
-        <Card title="Our verdict" action={<Badge kind={verdictKind(v.current)}>{verdictLabel(v.current)}</Badge>}>
+        <Card title="Our verdict" action={<span className="flex flex-wrap justify-end gap-1.5"><Experimental /><Badge kind={verdictKind(v.current)}>{verdictLabel(v.current)}</Badge></span>}>
           {v.since && <p className="-mt-1 text-[13px] text-[var(--text-muted)]">Since {day(v.since)}</p>}
           {v.reasons?.length > 0 && (
             <ul className="mt-3 space-y-2.5">
