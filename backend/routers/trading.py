@@ -16,7 +16,7 @@ import asyncio
 import logging
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -548,6 +548,25 @@ async def get_trade(trade_id: str, ledger: LedgerStore = Depends(get_ledger_stor
     trade = await ledger.get_trade(trade_id)
     if trade is None:
         raise HTTPException(status_code=404, detail="Trade not found")
+    side, symbol = trade.get("side"), trade.get("symbol")
+    if trade.get("status") == "OPEN" and not trade.get("exit_at"):
+        mark = (await mark_prices(db.db, [symbol])).get(symbol)
+        if mark is not None:
+            sign = 1 if side == "BUY" else -1
+            trade["mark"] = mark
+            trade["unrealized"] = round(
+                (mark - trade["entry_price"]) * trade["quantity"] * sign - (trade.get("costs") or 0), 2)
+    elif trade.get("exit_at") and not trade.get("exit_reason"):
+        exit_at = trade["exit_at"]
+        if exit_at.tzinfo is None:
+            exit_at = exit_at.replace(tzinfo=timezone.utc)
+        near = timedelta(minutes=2)
+        row = await ledger.trades.database["autopilot_log"].find_one({
+            "user_id": trade["user_id"].split(":")[0], "status": "FILLED", "symbol": symbol,
+            "strategy": trade.get("strategy"), "side": "SELL" if side == "BUY" else "BUY",
+            "at": {"$gte": exit_at - near, "$lte": exit_at + near}})
+        if row and row.get("reason"):
+            trade["exit_reason"] = row["reason"]
     return trade
 
 

@@ -184,6 +184,63 @@ def test_open_trade_by_id_has_no_exit(client, ledger):
     assert resp.json().get("exit_at") is None
 
 
+EXIT = datetime(2026, 11, 23, 3, 50, 15, tzinfo=timezone.utc)
+
+
+def _log(ledger, **row):
+    base = {"user_id": "u1", "status": "FILLED", "symbol": "SBIN", "side": "SELL", "strategy": "rotation",
+            "at": EXIT, "reason": "Dropped out of the top ranks."}
+    asyncio.run(ledger.trades.database["autopilot_log"].insert_one({**base, **row}))
+
+
+def test_closed_trade_gets_its_exit_reason_from_the_autopilot_log(client, ledger):
+    _seed_trades(ledger, {"user_id": "u1", "id": "c1", "strategy": "rotation", "side": "BUY", "exit_at": EXIT})
+    _log(ledger, at=EXIT + timedelta(seconds=30))
+    assert client.get("/api/v1/trading/trades/c1").json()["exit_reason"] == "Dropped out of the top ranks."
+
+
+def test_a_stored_exit_reason_wins(client, ledger):
+    _seed_trades(ledger, {"user_id": "u1", "id": "c2", "strategy": "rotation", "side": "BUY", "exit_at": EXIT, "exit_reason": "stop"})
+    _log(ledger)
+    assert client.get("/api/v1/trading/trades/c2").json()["exit_reason"] == "stop"
+
+
+def test_log_rows_of_another_strategy_or_far_in_time_are_ignored(client, ledger):
+    _seed_trades(ledger, {"user_id": "u1", "id": "c3", "strategy": "rotation", "side": "BUY", "exit_at": EXIT})
+    _log(ledger, strategy="chat")
+    _log(ledger, at=EXIT + timedelta(minutes=5))
+    _log(ledger, side="BUY")
+    assert "exit_reason" not in client.get("/api/v1/trading/trades/c3").json()
+
+
+def test_open_buy_trade_is_marked_to_market(client, ledger, monkeypatch):
+    async def quotes(db, symbols): return {"SBIN": 110.0}
+    monkeypatch.setattr(trading, "mark_prices", quotes)
+    _seed_trades(ledger, {"user_id": "u1", "id": "o1", "status": "OPEN", "side": "BUY", "quantity": 10, "entry_price": 100.0, "costs": 5.0})
+    body = client.get("/api/v1/trading/trades/o1").json()
+    assert body["mark"] == 110.0 and body["unrealized"] == 95.0
+
+
+def test_open_sell_trade_gains_when_price_falls(client, ledger, monkeypatch):
+    async def quotes(db, symbols): return {"SBIN": 90.0}
+    monkeypatch.setattr(trading, "mark_prices", quotes)
+    _seed_trades(ledger, {"user_id": "u1", "id": "o2", "status": "OPEN", "side": "SELL", "quantity": 10, "entry_price": 100.0, "costs": 5.0})
+    assert client.get("/api/v1/trading/trades/o2").json()["unrealized"] == 95.0
+
+
+def test_open_trade_without_a_quote_has_no_mark(client, ledger):
+    _seed_trades(ledger, {"user_id": "u1", "id": "o3", "status": "OPEN", "side": "BUY", "strategy": "rotation"})
+    body = client.get("/api/v1/trading/trades/o3").json()
+    assert "mark" not in body and "unrealized" not in body
+
+
+def test_closed_trade_is_never_marked(client, ledger, monkeypatch):
+    async def quotes(db, symbols): return {"SBIN": 110.0}
+    monkeypatch.setattr(trading, "mark_prices", quotes)
+    _seed_trades(ledger, {"user_id": "u1", "id": "c4", "side": "BUY", "exit_at": EXIT})
+    assert "mark" not in client.get("/api/v1/trading/trades/c4").json()
+
+
 def test_ledger_routes_split_paper_from_live(client, ledger):
     """The Paper tab asks for venue=paper and the real-money statement for
     venue=live; neither may see the other's positions, fills or trades."""
