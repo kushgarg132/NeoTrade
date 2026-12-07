@@ -1,5 +1,5 @@
 """The weekly report: last ISO week for the user's own account against NIFTY,
-the AI book, the ideas taken against skipped, and the journal. Built once here;
+the AI book, and the journal. Built once here;
 the page shows the dict and Telegram sends `text()` of the same dict."""
 
 import logging
@@ -14,7 +14,6 @@ from backend.engine.session import IST
 logger = logging.getLogger(__name__)
 
 SEND_AT, TTL_MS = time(18, 0), 8 * 86_400_000
-TAKEN, SKIPPED = {"APPROVED", "EXECUTED"}, {"REJECTED", "EXPIRED"}
 _WEEK = re.compile(r"^(\d{4})-W(\d{2})$")
 
 
@@ -127,24 +126,6 @@ async def _grades(db, start, end) -> list[dict]:
              "beat": sum(o["beat_nifty"] for o in os) / len(os)} for g, os in sorted(by.items())]
 
 
-async def _ideas(db, user_id: str, start, end) -> dict:
-    """Scored forward records decided this week, split by what the user did with
-    the suggestion (same symbol, same IST day)."""
-    status = {}
-    async for s in db["suggestions"].find({"user_id": user_id, "created_at": {"$gte": start - timedelta(days=1), "$lt": end}}):
-        status[(s["symbol"], aware(s["created_at"]).astimezone(IST).date())] = s["status"]
-    groups = {"taken": [], "skipped": []}
-    async for r in db["forward_records"].find({"user_id": user_id, "source": {"$in": ["suggestion", "news"]},
-                                               "outcome.excess": {"$exists": True}}):
-        if not _in(r["decided_at"], start, end):
-            continue
-        st = status.get((r["symbol"], aware(r["decided_at"]).astimezone(IST).date()))
-        key = "taken" if st in TAKEN else "skipped" if st in SKIPPED else None
-        if key:
-            groups[key].append(r["outcome"]["excess"])
-    return {k: {"n": len(v), "mean_excess": sum(v) / len(v) if v else None} for k, v in groups.items()}
-
-
 async def build(db, user_id: str, week: str) -> dict:
     from backend.prefs import PrefsStore
     from backend.suggestions.notify import is_admin
@@ -162,7 +143,7 @@ async def build(db, user_id: str, week: str) -> dict:
         news = {"movers": [], "themes": [], "accuracy": None}
     return {"week": week, "you": await _returns(db, user_id, start.date()),
             "ai": await _ai(db, user_id, prefs.get("account_size") or 0, start, end),
-            "best": best, "worst": worst, "ideas": await _ideas(db, user_id, start, end), "journal": journal,
+            "best": best, "worst": worst, "journal": journal,
             "news": news, "grades": await _grades(db, start, end) if await is_admin(db, user_id) else []}
 
 
@@ -178,7 +159,7 @@ def _r(x: float) -> str:
 
 
 def text(r: dict, narrative: Optional[str] = None) -> str:
-    you, ai, ideas, j = r["you"], r["ai"], r["ideas"], r["journal"]
+    you, ai, j = r["you"], r["ai"], r["journal"]
     lines = [f"<b>Your week {escape(r['week'])}</b>",
              f"You {_p(you['ret'])} · NIFTY {_p(you['nifty'])} · excess {_p(you['excess'])}",
              f"AI book {_p(ai['ret'])}" + (f" · vs the same money in NIFTY {_r(ai['vs_nifty'])}" if ai.get("vs_nifty") is not None else "")]
@@ -191,9 +172,6 @@ def text(r: dict, narrative: Optional[str] = None) -> str:
     for label, rows in (("Best", r["best"]), ("Worst", r["worst"])):
         if rows:
             lines.append(f"{label}: " + ", ".join(f"{escape(x['symbol'])} {_r(x['pnl'])}" for x in rows))
-    for key in ("taken", "skipped"):
-        g = ideas[key]
-        lines.append(f"Ideas {key}: {g['n']}" + (f" ({_p(g['mean_excess'])} vs NIFTY)" if g["n"] else ""))
     moved = (r.get("news") or {}).get("movers") or []
     if moved:
         lines.append("News behind big moves: " + "; ".join(

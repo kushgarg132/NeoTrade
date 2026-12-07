@@ -306,7 +306,6 @@ async def test_activity_endpoint_is_the_users_latest(client, db, llm):
 
 REPORT = {"week": "2026-W42", "you": {"ret": 0.033, "nifty": -0.06, "excess": 0.093}, "ai": {"ret": 0.01},
           "best": [{"symbol": "WIN", "pnl": 200.0}], "worst": [{"symbol": "LOSE", "pnl": -100.0}],
-          "ideas": {"taken": {"n": 2, "mean_excess": 0.03}, "skipped": {"n": 1, "mean_excess": -0.01}},
           "journal": {"trades": 2, "net": 87.5, "charges": 12.5}}
 PATTERNS = [{"kind": "late", "title": "Trades opened after two losses", "trips": 6, "pnl": -900.0, "win_rate": 0.17,
              "baseline_win_rate": 0.55, "avg_pnl": -150.0}]
@@ -322,7 +321,7 @@ def journal_facts(monkeypatch):
 def test_report_facts_state_returns_in_percent():
     f = narrative.report_facts(REPORT)
     assert (f["you_return_pct"], f["nifty_return_pct"], f["excess_pct"], f["ai_book_return_pct"]) == (3.3, -6.0, 9.3, 1.0)
-    assert f["ideas_taken"] == {"count": 2, "avg_vs_nifty_pct": 3.0} and f["best"][0]["symbol"] == "WIN"
+    assert "ideas_taken" not in f and f["best"][0]["symbol"] == "WIN"
 
 
 async def test_weekly_prompt_has_the_reports_numbers_and_the_journals_habits(db, redis, llm, journal_facts):

@@ -153,16 +153,6 @@ const WeeklyReport = () => {
                 </>
               )}
             </Card>
-            <Card title="Ideas" action={<Badge kind="paper">Paper</Badge>}>
-              <p className="mb-2 text-[13px] text-[var(--text-muted)]">Paper-scored ideas decided this week, split by whether you traded them.</p>
-              <div className="grid grid-cols-2 gap-3">
-                {['taken', 'skipped'].map((k) => (
-                  <Stat key={k} label={`${k[0].toUpperCase()}${k.slice(1)} (${r.ideas[k].n})`}
-                    value={r.ideas[k].n ? pct(r.ideas[k].mean_excess, { sign: true }) : '—'}
-                    delta={r.ideas[k].n ? 'avg better or worse than NIFTY' : 'none scored yet'} tone={tone(r.ideas[k].mean_excess)} />
-                ))}
-              </div>
-            </Card>
             {r.news && <NewsWeek news={r.news} />}
             <Card title="Journal" to="/money?tab=journal">
               <div className="grid grid-cols-3 gap-3">

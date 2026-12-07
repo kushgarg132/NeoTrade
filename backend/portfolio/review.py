@@ -53,14 +53,6 @@ def _holding_line(row: dict) -> str:
     )
 
 
-def _candidate_line(c: dict) -> str:
-    thesis = str(c.get("ai_thesis") or "")[:200]
-    return (
-        f"- {c['symbol']}: score {_fmt((c.get('score') or {}).get('final'))}, "
-        f"reasons {', '.join(c.get('reason_codes') or []) or 'none'}" + (f". Thesis: {thesis}" if thesis else "")
-    )
-
-
 def tax_line(row: dict, lots: list, today) -> str:
     """How long a holding is held and the tax if it were all sold, from its journal lots."""
     price, qty = row.get("last_price") or row.get("close_price"), row.get("quantity")
@@ -149,14 +141,13 @@ def _fields(parsed: dict) -> dict[str, str]:
     return out
 
 
-def valid_calls(raw, rows: list[dict], candidates: list[dict]) -> list[dict]:
-    """A SELL only of a stock held (funds get no sell calls), a BUY only from the candidates."""
+def valid_calls(raw, rows: list[dict]) -> list[dict]:
+    """A SELL only of a stock held (funds get no sell calls); nothing else."""
     held = {r["symbol"] for r in rows if r.get("kind") == "STOCK"}
-    can_add = {c["symbol"] for c in candidates}
     out = []
     for call in raw if isinstance(raw, list) else []:
         symbol, side = (call.get("symbol"), call.get("side")) if isinstance(call, dict) else (None, None)
-        if (side == "SELL" and symbol in held) or (side == "BUY" and symbol in can_add):
+        if side == "SELL" and symbol in held:
             out.append({"symbol": symbol, "side": side})
     return out
 
@@ -178,12 +169,11 @@ async def record_calls(db, redis, user_id: str, calls: list[dict], card: dict, n
     return written
 
 
-async def write_review(card: dict, candidates: list[dict] | None = None, context: dict | None = None) -> dict:
+async def write_review(card: dict, context: dict | None = None) -> dict:
     """{"summary": markdown or None, "notes": {symbol: text}, "plan": markdown or None, "calls": [...]}.
     A model that is off or answers badly leaves the review without prose, never fails it. `context`:
     review_context(). Every figure in the prose must come from what the model was given."""
     context = context or {}
-    candidates = candidates or []
     totals, bench, conc = card["totals"], card["benchmark"], card["concentration"]
     rows = card["holdings"][:MAX_HOLDINGS]
     positions = context.get("positions") or {}
@@ -202,7 +192,6 @@ async def write_review(card: dict, candidates: list[dict] | None = None, context
             + ". " + fund_weights(rows)
         ),
         holdings="\n".join(_holding_line(r) + (f". {positions[r['symbol']]}" if r["symbol"] in positions else "") for r in rows),
-        candidates="\n".join(_candidate_line(c) for c in candidates) or "none",
         returns=context.get("returns") or "XIRR not known.",
         news_trust=context.get("news_trust") or "Not measured yet, so its reliability is unknown.",
     )
@@ -226,4 +215,4 @@ async def write_review(card: dict, candidates: list[dict] | None = None, context
     checked = await check_fields(_fields(parsed), [*values.values(), TAX_FACTS], again)
     return {"summary": checked.get("summary"), "plan": checked.get("plan"),
             "notes": {k[5:]: v for k, v in checked.items() if k.startswith("note:")},
-            "calls": valid_calls(parsed.get("calls"), rows, candidates)}
+            "calls": valid_calls(parsed.get("calls"), rows)}

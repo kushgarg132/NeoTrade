@@ -16,11 +16,9 @@ PATTERN_KEYS = ("title", "trips", "pnl", "win_rate", "baseline_win_rate")
 
 def report_facts(r: dict) -> dict:
     """The report with returns as percentages, the unit the narrative states them in."""
-    you, ideas = r["you"], r["ideas"]
+    you = r["you"]
     return {"you_return_pct": core.pct(you["ret"]), "nifty_return_pct": core.pct(you["nifty"]), "excess_pct": core.pct(you["excess"]),
             "ai_book_return_pct": core.pct(r["ai"]["ret"]), "best": r["best"], "worst": r["worst"],
-            "ideas_taken": {"count": ideas["taken"]["n"], "avg_vs_nifty_pct": core.pct(ideas["taken"]["mean_excess"])},
-            "ideas_skipped": {"count": ideas["skipped"]["n"], "avg_vs_nifty_pct": core.pct(ideas["skipped"]["mean_excess"])},
             "journal": r["journal"]}
 
 

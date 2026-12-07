@@ -20,8 +20,7 @@ test('empty sections name an action; error names the week', () => {
   assert.match(page, /Couldn.t load this week/);
 });
 
-test('ideas carry a plain gloss for excess', () => {
-  assert.match(page, /better or worse than NIFTY|vs NIFTY/);
+test('figures carry a plain gloss', () => {
   assert.match(page, /after charges/i);
 });
 
@@ -43,6 +42,6 @@ test('act link text uses accent-ink', () => {
   assert.doesNotMatch(page, /text-\[var\(--surface\)\]/);
 });
 
-test('the Ideas card is labelled Paper', () => {
-  assert.match(page, /<Card title="Ideas" action=\{<Badge kind="paper">Paper<\/Badge>\}>/);
+test('the ideas taken/skipped card is gone with the suggestions inbox', () => {
+  assert.doesNotMatch(page, /title="Ideas"/);
 });

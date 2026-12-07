@@ -188,40 +188,6 @@ def test_non_admins_do_not_see_the_action_plan():
     assert present(snapshot, show_verdicts=True)["plan"] == "### Sell or trim\n- A"
 
 
-async def test_write_up_returns_the_plan_and_sends_the_candidates(monkeypatch):
-    card = {"totals": {"value": 1, "invested": 1, "pnl_pct": 0, "day_change": 0},
-            "benchmark": {"covered_pct": None, "portfolio_pct": None, "nifty_pct": None},
-            "concentration": {"top_symbol": "A", "top_pct": 100, "top5_pct": 100, "effective_holdings": 1,
-                              "sectors": [], "correlated": []},
-            "holdings": [{"symbol": "A", "kind": "STOCK", "reason_codes": []}]}
-    llm = AsyncMock(return_value='{"summary": "S", "notes": {}, "plan": "### Add\\n- NEWCO"}')
-    monkeypatch.setattr(review.llm_service, "get_completion", llm)
-    candidates = [{"symbol": "NEWCO", "score": {"final": 0.62}, "reason_codes": ["quality_momentum"], "ai_thesis": None}]
-    assert (await review.write_review(card, candidates))["plan"] == "### Add\n- NEWCO"
-    assert "NEWCO" in llm.call_args.args[0] and "quality_momentum" in llm.call_args.args[0]
-
-
-async def test_add_candidates_are_recent_scanned_buys_not_already_held():
-    from datetime import datetime
-    db = AsyncMongoMockClient()["test_db"]
-    now = datetime.now(timezone.utc)
-
-    def s(symbol, final, days_ago=0, side="BUY", mode="LONGTERM", status="PENDING", user="alice"):
-        return {"user_id": user, "symbol": symbol, "side": side, "mode": mode, "status": status,
-                "score": {"final": final}, "reason_codes": ["r"], "ai_thesis": None,
-                "created_at": now - timedelta(days=days_ago)}
-
-    await db["suggestions"].insert_many([
-        s("HELD", 0.9), s("OLD", 0.9, days_ago=10), s("SHORT", 0.9, side="SELL"), s("INTRA", 0.9, mode="INTRADAY"),
-        s("NOPE", 0.9, status="REJECTED"), s("OTHER", 0.9, user="bob"),
-        s("LOW", 0.5), s("TOP", 0.8), s("TOP", 0.7),
-    ])
-    picks = await service.add_candidates(db, "alice", held={"HELD"}, now=now)
-    assert [p["symbol"] for p in picks] == ["TOP", "LOW"]
-
-
-# ---- Phase 2: expert reasoning, checked figures, calls on the forward record
-
 CARD = {"totals": {"value": 1000, "invested": 900, "pnl_pct": 11.11, "day_change": 5},
         "benchmark": {"covered_pct": None, "portfolio_pct": None, "nifty_pct": None},
         "concentration": {"top_symbol": "IDX", "top_pct": 25.5, "top5_pct": 100, "effective_holdings": 3, "sectors": [], "correlated": []},
@@ -242,7 +208,7 @@ def _replies(monkeypatch, *replies):
 
 async def test_review_prompt_carries_context_and_separates_funds_from_companies(monkeypatch):
     prompts = _replies(monkeypatch, {"summary": "Fine."})
-    await review.write_review(CARD, [], {"positions": {"A": "oldest lot held 400 days"}, "returns": "XIRR 9.50%", "news_trust": "Company 44%"})
+    await review.write_review(CARD, {"positions": {"A": "oldest lot held 400 days"}, "returns": "XIRR 9.50%", "news_trust": "Company 44%"})
     assert "oldest lot held 400 days" in prompts[0] and "XIRR 9.50%" in prompts[0] and "Company 44%" in prompts[0]
     assert "Largest single company A at 12.25%" in prompts[0] and "IDX 25.50%" in prompts[0]
 
@@ -251,7 +217,7 @@ async def test_a_made_up_figure_or_code_gets_one_retry_then_loses_its_sentence(m
     prompts = _replies(monkeypatch,
                        {"summary": "Up 11.11% overall. Beat NIFTY by 77.7%.", "notes": {"A": "It shows below_200dma."}, "calls": [{"symbol": "A", "side": "SELL"}]},
                        {"summary": "Up 11.11% overall. Beat NIFTY by 77.7%.", "notes": {"A": "Under its long average."}, "calls": [{"symbol": "A", "side": "SELL"}]})
-    out = await review.write_review(CARD, [])
+    out = await review.write_review(CARD)
     assert len(prompts) == 2 and "77.7%" in prompts[1] and "below_200dma" in prompts[1]
     assert out["summary"] == "Up 11.11% overall."
     assert out["notes"] == {"A": "Under its long average."}
@@ -259,16 +225,15 @@ async def test_a_made_up_figure_or_code_gets_one_retry_then_loses_its_sentence(m
 
 async def test_clean_answer_makes_no_second_call(monkeypatch):
     prompts = _replies(monkeypatch, {"summary": "Up 11.11% overall."})
-    await review.write_review(CARD, [])
+    await review.write_review(CARD)
     assert len(prompts) == 1
 
 
-def test_calls_only_sell_held_stocks_and_buy_candidates():
+def test_calls_only_sell_held_stocks():
     calls = [{"symbol": "A", "side": "SELL"}, {"symbol": "IDX", "side": "SELL"}, {"symbol": "NEW", "side": "BUY"},
              {"symbol": "OTHER", "side": "BUY"}, {"symbol": "A", "side": "HOLD"}, "junk"]
-    assert review.valid_calls(calls, CARD["holdings"], [{"symbol": "NEW"}]) == [
-        {"symbol": "A", "side": "SELL"}, {"symbol": "NEW", "side": "BUY"}]
-    assert review.valid_calls("no", CARD["holdings"], []) == []
+    assert review.valid_calls(calls, CARD["holdings"]) == [{"symbol": "A", "side": "SELL"}]
+    assert review.valid_calls("no", CARD["holdings"]) == []
 
 
 async def test_a_call_still_open_is_not_recorded_twice():

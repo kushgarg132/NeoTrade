@@ -54,11 +54,6 @@ async def db():
         {"user_id": "u", "venue": "paper", "status": "CLOSED", "exit_at": at(14), "realized_pnl": 1100.0, "costs": 100.0},
         {"user_id": "u", "venue": "paper", "status": "CLOSED", "exit_at": at(5), "realized_pnl": 9999.0, "costs": 0.0},
     ])
-    for i, (sym, day, status, excess) in enumerate((("A", 12, "EXECUTED", 0.04), ("B", 13, "APPROVED", 0.02),
-                                                    ("C", 14, "REJECTED", -0.01), ("D", 14, "PENDING", 0.5))):
-        await db["suggestions"].insert_one({"user_id": "u", "id": f"s{i}", "symbol": sym, "status": status, "created_at": at(day, 9)})
-        await db["forward_records"].insert_one({"_id": f"f{i}", "user_id": "u", "source": "suggestion", "symbol": sym,
-                                                "decided_at": at(day, 9), "outcome": {"excess": excess}})
     return db
 
 
@@ -70,8 +65,7 @@ async def test_every_number(db):
     assert r["you"]["excess"] == pytest.approx(0.033 + 0.06)
     assert r["ai"]["ret"] == pytest.approx(0.01)                                       # (1100-100)/100k
     assert [b["symbol"] for b in r["best"]] == ["WIN"] and [w["symbol"] for w in r["worst"]] == ["LOSE"]
-    assert r["ideas"]["taken"]["n"] == 2 and r["ideas"]["taken"]["mean_excess"] == pytest.approx(0.03)
-    assert r["ideas"]["skipped"]["n"] == 1 and r["ideas"]["skipped"]["mean_excess"] == pytest.approx(-0.01)
+    assert "ideas" not in r
     j = r["journal"]
     assert j["trades"] == 2 and j["charges"] > 0 and j["net"] == pytest.approx(100 - j["charges"], abs=0.01)
 
@@ -106,7 +100,6 @@ async def test_scorecard_per_strategy_and_grade(db):
 async def test_empty_week_has_none_not_zero(db):
     r = await weekly.build(db, "u", "2026-W30")
     assert r["you"]["ret"] is None and r["ai"]["ret"] == 0 and r["journal"]["trades"] == 0
-    assert r["ideas"]["taken"] == {"n": 0, "mean_excess": None}
     assert "n/a" in weekly.text(r)
 
 
