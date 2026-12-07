@@ -182,3 +182,34 @@ comparison follow.
 | # | Fix | Commit | Test that failed before |
 |---|---|---|---|
 | F1 | `brokers/upstox.py::_plain`: the day trade book's `-EQ`/`-BE` suffix is stripped; the 4 stored rows renamed (backup `~/backups/neotrade-reliability-20261207/`). `mine_daily` heals at the next 16:00 pass (`mine/history.py::write_all` recomputes the whole curve) | 5383bc5 | `tests/test_upstox_adapter.py::test_get_trades_strips_series_suffix` |
+| 1 | `journal/sync.py::_fill_gap`: the first Upstox sync after a logged-out day imports the missed days from trade history (marker `journal:synced:{user}:{broker}`). Backfill in prod imported 5 fills; every holding now reconciles | d92a411 | `test_journal.py::test_sync_after_a_logged_out_day_imports_the_missed_days_from_history` |
+| 2 | `engine/broker_recon.py::journal_quantities`: role `mine` holdings are compared with the journal's net open quantities (`where: journal_holdings`, `missing_in_journal` / `missing_at_broker` / `quantity_differs`) | a88c729 | `test_broker_recon.py::test_the_users_holdings_must_match_the_journals_open_quantities` |
+| 3 | `routers/today.py::_ai_stopped`: the autopilot's own daily-loss trip is a Needs-you item and an `ai-loss` status alert (`utils/home.js::alerts`) | ee5de66 | `home.test.js` alerts order; `test_today` needs-you item |
+| 4 | `scheduler.py::_run_with_retry`: a failed daily pass retries 3 times 15 min apart, then sends one admin alert naming the pass | abc061b | `test_scheduler.py::test_a_failed_daily_pass_is_retried_the_same_day_then_alerts` |
+| 5 | `datalayer/bar_checks.py`: stored moves over 15% checked against NSE's bhavcopy on the same dates; misdated adjustments corrected and kept across re-downloads (`bars.write`), holiday bars dropped, 19 missing 2024-25 holidays added, latest-session closes vs NSE in `data_quality` | adb61ab, 9e88dc7, 127294e | `test_bar_checks.py` (7), `test_data_quality.py::test_closes_that_differ_from_nse_are_a_failure` |
+| 6 | `docker-compose.yml`: `jobs` and `ingest` get the `GIT_SHA` build arg, so lab runs from nightly learning record `code_sha`; the Direct deploy steps build all three images | 35e8745 | `test_lab_runs.py::test_every_image_built_from_backend_gets_the_commit_for_code_sha` |
+| 7 | `ui/Badge.jsx::Experimental` "Experimental, no track record yet" on Ideas (hero, holdings lane), verdicts (Position, DetailsTab, Holdings tab), RotationScorecard, news AI read; every user, also before a pick is scored | a72d500 | `forward.test.js` experimental label |
+
+### Fix 5 in production
+
+The first two rules were wrong in production and were corrected:
+- `adb61ab` compared the store's move with NSE's previous-close field. It scaled RAYMOND before 2025-03-19 (the 03-18 bar is a stale copy of 03-17) and SILVERCASE before 2026-02-02 (the store has no bar for the Sunday budget session).
+- `9e88dc7` compared store/NSE ratios on the same dates. It scaled ADANIPOWER before 2025-09-22 by 5: that was a real 1:5 split, which the store had already adjusted.
+
+Each wrong correction was reverted by hand with its recorded factor. `127294e` is the final rule. On a full re-run since 2024-07-08 it found:
+
+| Kind | Count | Rows | Action |
+|---|---|---|---|
+| `misdated_adjustment` | 2 | TRENT 2026-01-01 (factor 0.667), CONCOR 2025-01-01 (0.800) | Corrected |
+| `bad_bar` | 1 | RAYMOND 2025-03-18 | Flagged, not corrected |
+| `large_move` | 170 | | Kept for review |
+
+Five demergers were recorded from NSE's ex-date open / previous close: STAR 2024-12-06, RAYMOND 2025-05-14, ABFRL 2025-05-22, QUESS 2025-04-15 and VEDL 2026-04-30. Before recording, each was checked: the store's move equalled NSE's, so the store had no adjustment.
+
+The 327 bars dated 2026-01-15 (an NSE holiday) were deleted.
+
+Known limits:
+- TMPV (the Tata Motors demerger, 2025-10-14, symbol renamed that day) is not recorded.
+- The rotation reads yfinance directly (`factor/data.py`), so it does not get these corrections.
+- The 2025-03-18 stale day is flagged but not repaired.
+- Data before 2024-07-08 is unchecked, because the UDiFF bhavcopy starts then.
