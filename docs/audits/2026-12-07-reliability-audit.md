@@ -1,0 +1,184 @@
+# Reliability audit, 2026-12-07
+
+Goal (owner): make NeoTrade trustworthy enough to act on, and to sell. Every claim below was
+checked against production data (Atlas, the VM's `neotrade-mongo`, NSE's own bhavcopy files),
+not against tests or mocks. Scripts live in the session scratchpad; each result names its query.
+
+Status words: **WRONG** (bad output), **UNPROVEN** (no evidence it works), **STALE**,
+**DEAD** (unused), **OK**.
+
+Earlier audits (`2026-10-08-functional-audit.md`, `2026-10-24-trading-edge-audit.md`,
+`2026-11-03-simplification-audit.md`) are not repeated. Items from them that are still open
+and were re-checked here are marked "re-verified".
+
+Phases: 0 inventory (done), 1 evidence (done, below), 2 AI audit, 3 fixes, 4 trim,
+5 recommendations. Phases 2 to 5 are filled in as they land.
+
+## Phase 0: every user-facing output and its chain
+
+Chain = source data -> transform -> stored -> API -> UI. Anchors are `path::symbol`, from
+`docs/wiki/` (current at `aabff53`).
+
+| # | Output | Source | Transform | Stored | API | UI |
+|---|---|---|---|---|---|---|
+| 1 | Today | broker sessions, `mine_daily`, `autopilot_log`, `rotation_plans`, `alerts` | `routers/today.py::today` (`_needs_you`, `_mine_actions`, `portfolio/digest.py::pulse`) | none (per request; `core/request_memo.py`) | `GET /today`, `/today/attention` | `pages/Home.jsx`, `components/layout/StatusStrip.jsx` |
+| 2 | Holdings + value curve + XIRR | Upstox `get_holdings`, `journal_trades`, `daily_bars` | `portfolio/service.py::scorecard_for`, `mine/history.py::write_all` | `portfolio_snapshots` (local), `mine_daily` | `GET /portfolio`, `/mine/*` | `pages/Money.jsx` |
+| 3 | Holdings verdicts (hold/add/trim/sell) | snapshot, `stock_health`, `fundamentals` | `portfolio/rules.py::stock_verdict` through `scoring/composite.py` | `portfolio_snapshots.holdings[].verdict` | `GET /portfolio` (`routers/portfolio.py::mask_row`, admin only) | `Money.jsx` Holdings, `pages/Stock.jsx` |
+| 4 | Suggestions (engine ideas) | `daily_bars`, strategies | `suggestions/scan.py::scan_universe`, `scoring/composite.py::score_intent` | `suggestions` | `GET /suggestions` (admin) | `pages/Ideas.jsx` |
+| 5 | Picks | `daily_bars`, `results_dates` | `forecast/picks.py::run`, `forecast/study.py` | `picks`, `picks_study`, `lab_runs` | `GET /picks` (admin) | `Ideas.jsx`, `components/ideas/PickList.jsx` |
+| 6 | News score and sentiment | RSS/Google/NSE feeds | `datalayer/news.py::triage/score` (LLM), `::aggregate` (gated by `accuracy.py::news_direction_trusted`) | `news_items`, Redis `sentiment:{SYM}` | `GET /news/feed`, `/news/trust` | `pages/NewsItem.jsx`, Market |
+| 7 | Market regime | `market:sentiment`, `macro:*`, flows, `econ_calendar` | `datalayer/market.py::compute_regime` | Redis `market:regime` | `/today` backdrop | Home, Market |
+| 8 | Strategy signals / backtests | `daily_bars`, 5m history | `engine/runner.py`, `engine/backtest.py::run_backtest`, `risk/gate_backtest.py::backtest_for_gate` | `strategy_backtests`, `lab_runs` | `GET /trading/backtests/{name}`, `/lab/runs` | `pages/Strategies.jsx`, `LabRuns.jsx` |
+| 9 | Rotation autopilot | yfinance closes (`factor/data.py::closes`, **not** `daily_bars`) | `factor/model.py::target_book`, `autopilot/rotation.py`, `autopilot/fence.py::check` | `rotation_targets`, `rotation_plans`, `autopilot_log`, `paper_trades` | `GET /plan/today`, `/plan/scorecard` | `pages/Ai.jsx` |
+| 10 | Alerts | news items, levels, guardrails | `datalayer/reactor.py::react`, `autorun.py::_level_pass`, `alerts.py::alert` | `alerts` | WS `alert`, Telegram | toasts, Telegram |
+| 11 | Journal findings | `journal_trades` | `journal/roundtrips.py`, `journal/insights.py::build_insights` | none | `/journal/*` | `Money.jsx` Journal |
+| 12 | AI chat | facts layer | `chat/agent.py::stream_chat` | `chat_actions` | WS `chat` | margin note |
+| 13 | Summaries and weekly report | account facts | `summaries/*.py::generate`, `reports/weekly.py::send` | `ai_summaries` | `/summaries/*`, `/reports/weekly` | Home, `WeeklyReport.jsx` |
+| 14 | Forward record | all of 3-6 | `forward/score.py`, `forward/scorecard.py::scorecard` | `forward_records` | `/forward/*` (admin) | `LabForward.jsx`, `ForwardBadge.jsx` |
+
+## Phase 1: evidence
+
+### 1.1 Prices (`daily_bars`, local Mongo, 1.35M rows, 365 symbols)
+
+Independent source: NSE CM bhavcopy (UDiFF), all 597 sessions 2024-07-08 .. 2026-12-04, EQ and BE series.
+
+| Check | Result | Status |
+|---|---|---|
+| OHLCV, 15 consecutive recent sessions (2026-11-13 .. 12-04), all symbols | 5,353 symbol-days; 5,320 exact on O/H/L/C/V. The rest are adjustment, see below | **OK** |
+| 20 random symbol-days (COLPAL 11-25, SUZLON 12-04, HDFCBANK 11-23, BHEL 11-20, OFSS 11-20, ...) | 20 of 20 equal to the paisa on O/H/L/C and volume | **OK** |
+| Daily return, store vs NSE, every session since 2024-07 | 205,599 symbol-days. >0.5% apart: 2,021 (dividend adjustment, expected for `auto_adjust=True`). >5% apart: 141, of which most are split/bonus ex-dates the store adjusts correctly (BAJFINANCE, HDFCBANK, KOTAKBANK, TECHM ...) | **OK** |
+| Split/bonus dated wrongly by Yahoo | **TRENT**: real ex-date 2026-06-04, Yahoo (and so the store) applies it on 2026-01-01: a fake -33.0% day; every TRENT close before 2026 is 1.5x too high. **CONCOR**: real ex-date 2025-07-04, applied on 2025-01-01: fake -20.9%; pre-2025 closes 1.25x too high. Confirmed in Yahoo itself, so `factor/data.py` (rotation) has it too. Only these two fit the Jan-1 pattern | **WRONG** |
+| Demergers | STAR 2024-12-06 (-54%), RAYMOND 2025-05-14 (-65%), ABFRL 2025-05-22 (-67%), QUESS 2025-04-15 (-51%), TMPV 2025-10-14 (-40%), VEDL 2026-04-30 (-65%): real price drops, but shareholders got the spun-off shares. Any return series (Picks study, rotation ranks, backtests) books them as losses | **WRONG** (for returns) |
+| Holiday bars | 2026-01-15 (NSE holiday): 327 symbols carry a bar. Re-verified 10-08 item 12, still open | **WRONG** |
+| Stale copy day | 2025-03-18: about 30 symbols carry the 03-17 close (store return 0.0%, NSE +5% to +16%); 03-19 then books two days | **WRONG** (minor) |
+| Special sessions | 2025-02-01 (Budget Saturday) is stored; 2026-02-01 (Budget Sunday, 1 symbol) and 2026-11-08 (Muhurat, 0 symbols) are missing | **WRONG** (minor) |
+| Calendar | `core/market_calendar.py::HOLIDAYS` holds 2026-27 only: 19 holidays in 2024-25 read as trading days, and 2025-02-01 as closed. Affects any historical day count (`busday`, horizons) | **WRONG** (history only) |
+| Dead symbols | JETAIRWAYS, FRETAIL, FCONSUMER (zero volume all year), HDIL, RELINFRA in the store. They are not in `nifty200.csv`, so no live universe uses them | OK |
+| Timezone | `bars.py::today_ist`, dates are IST strings; every recent session matched the IST trading date | **OK** |
+
+### 1.2 Holdings vs ledger (Upstox, role `mine`; snapshot 2026-12-04 16:29 IST)
+
+| Check | Result | Status |
+|---|---|---|
+| Broker qty vs journal FIFO qty, 29 holdings | 22 match. 7 do not | **WRONG** |
+| Cause 1: symbol suffix | `brokers/upstox.py::get_trades` stored the day trade book's `ITC-EQ`, `JSWSTEEL-EQ`, `JINDALSAW-EQ` (4 fills, 2026-11-12 .. 12-02) while holdings and the history import say `ITC`. JINDALSAW (bought 52 as `JINDALSAW`, sold 52 as `JINDALSAW-EQ`) never closed: the value curve (`mine_daily` 12-04) still counted ₹12,307 of it, realised P&L and tax lots missed the round trip | **WRONG**, fixed (see Phase 3) |
+| Cause 2: days the session was logged out | BIOCON 26, MEESHO 26, PERSISTENT 1 and WIPRO +6 appear in holdings on 12-04 with no journal fill. Upstox was logged out at the 12-03 16:00 sync (`broker_reconciliation` "not checked: logged out"), and `journal/sync.py::sync_user_trades` only reads today's book, so those fills are lost until someone runs the history import by hand | **WRONG** |
+| Reconciliation job | `engine/broker_recon.py` reported `ok, mismatches 0` on 12-04 while the above was true: it does not compare holdings with the ledger. Logged out on 13 of the last 20 trading days for `mine`, every day for `ai` (Kite) | **UNPROVEN** |
+| Avg price, realised P&L, charges | Broker avg = journal avg on the 22 matching symbols. Journal P&L is gross: charges are not imported (backlog idea "Net P&L from contract-note charges") | **UNPROVEN** |
+
+### 1.3 News (live `news_outcomes` 8,792 rows, 2026-10-03 .. 12-07; backfill `news_history_outcomes` 82,900 rows, 2024-10 .. 2026-10)
+
+Score = direction x impact. Hit = sign(direction) = sign(excess move). t is clustered by IST day.
+
+| Sample | Horizon | n | days | Hit | Spearman | D10-D1 | t |
+|---|---|---|---|---|---|---|---|
+| Live, all scopes | 1d forward | 6,970 | 54 | 47.3% | +0.05 | +0.48% | -0.10 |
+| Live, all scopes | 5d forward | 8,267 | 53 | 45.4% | -0.03 | +0.10% | -1.32 |
+| Live, COMPANY | 1d forward | 3,474 | 51 | 48.4% | +0.06 | +0.59% | -1.00 |
+| Live, COMPANY | 5d forward | 3,963 | 53 | 42.7% | +0.03 | +0.29% | -2.01 |
+| Live, COMPANY | move **before** scoring (pre_move_1d) | 2,106 | 29 | **57.7%** | **+0.31** | **+5.79%** | +2.42 |
+| Live, SECTOR / MARKET | pre_move_1d | 271 / 650 | | 64.6% / 64.3% | +0.43 / +0.35 | | |
+| Backfill (flash-lite), all | 1d / 5d / 20d | 82k / 80k / 74k | 756 | 51.2 / 50.7 / 51.1% | +0.06 / +0.03 / +0.01 | +0.68 / +0.63 / +0.61% | +7.0 / +4.1 / +4.5 |
+
+Reading: the live scorer describes the move that already happened (the headline says
+"shares fall 5%"), it does not forecast the next one. The backfill's small positive edge is
+suspect: the model scoring 2024-25 headlines may know how they ended (training-data look-ahead),
+and +0.6% spread is below a 5k CNC round trip (0.81%). Per model, no scorer clears 50% on 5d
+company items with n > 200.
+
+| Check | Result | Status |
+|---|---|---|
+| News direction as a signal | No forward edge on 54 live days | **UNPROVEN**, correctly gated: `accuracy.py::news_direction_trusted` is False, so no `sentiment:` key is written and the brief names no tilt |
+| Look-ahead in outcome rows | `published_at` 12:48 IST, `fetched_at` 18:16, `scored_at` 18:30, base = snapshot after scoring, `pre_base` = close before publication. Correct | **OK** |
+| Latency, 15,089 items scored since 11-07 | publication to fetch: median 42 min, p90 10.4 h (Google symbol/business/world searches 79-269 min; NSE, SEBI, PIB under 2 min). Fetch to score: median 34 min, p90 42 h (off-session batching). A "breaking" alert is often an hour old | **STALE** |
+| Symbol mapping, dedupe | Not re-measured this pass; previous fixes `fbf8a27`, `6a38654` | carried to Phase 2 |
+
+### 1.4 Suggestions, verdicts, Picks (forward record, `forward_records`)
+
+Net = recorded outcome net of modelled charges, entry at the next open. Random = the
+equal-weight Nifty 200 over the same entry and exit dates, less the same 0.81% charge.
+
+| Source | Scored n | Days | Net | vs Nifty | Hit | vs random | Status |
+|---|---|---|---|---|---|---|---|
+| Picks momentum | 9 | 1 | +6.1% | -2.7% | 78% | +0.8% | **UNPROVEN** (1 entry day) |
+| Picks pullback | 9 | 4 | +0.9% | -10.9% | 44% | -6.0% | **UNPROVEN** |
+| Picks other 6 setups | 0 of 151 | | | | | | **UNPROVEN** (horizons not due) |
+| Suggestions (5 strategies) | 82 | 9 | +5.3% | -6.4% | 68% | -1.9% (t -1.96) | **UNPROVEN**, leaning negative |
+| News | 12 | 8 | +2.7% | -1.7% | 92% | -0.2% | **UNPROVEN** |
+| Holdings verdicts (`review`) | 0 of 18 | | | | | | **UNPROVEN** |
+
+The Nifty leg was recomputed from `^NSEI` bars for every record and matches (open at entry to
+close at exit). Oct-Nov 2026 was a large-cap rally (Nifty +10.9% over the 10-21 .. 11-19
+window) that the equal-weight universe lagged, so every source trails the Nifty and none
+beats a random pick. Nothing here has the 100 scored records the app's own bar asks for.
+
+Look-ahead replay: Picks are built after the 16:00 bars of their date and enter at the next
+session's open (`forward/score.py`); verified on the 10-19 records (entry 10-21; 10-20 was a holiday). **OK**.
+
+### 1.5 Backtests and studies (`lab_runs`, 500 rows)
+
+| Check | Result | Status |
+|---|---|---|
+| Re-run determinism | `python -m backend.lab rerun` on the latest momentum and rs_leaders_regime studies: same n, metrics differ in the 4th-6th decimal (rs_leaders_regime OOS t 3.783186 then, 3.783188 now). Cause: the weekly full re-download re-adjusts history for new dividends | **OK** (reproducible up to data revisions) |
+| Same fingerprint, different metrics | 21 of 21 repeated fingerprints differ, by a constant shift (code changed the cost model the same afternoon) | **WRONG** (provenance) |
+| Code version | `code_sha` is `unknown` on all 493 study runs: no run can be tied to the code that produced it | **WRONG** |
+| Survivorship, costs, fills, walk-forward | 2026-10-24 audit T6/T7/P1-3 still apply: universe is today's Nifty 200 plus some delisted names, not point-in-time | re-verified, **UNPROVEN** |
+
+### 1.6 Rotation autopilot, fence, kill switch, gates
+
+| Check | Result | Status |
+|---|---|---|
+| Every broker order call site | 5: `engine/execution/broker.py::BrokerExecutionClient.submit`, `suggestions/service.py::execute_live_order` (via approve, chat, autopilot), `chat/account_actions.py` (mine, after confirm), `guardrails/monitor.py::square_off` (mine only, user's own `auto_square_off`). Each runs behind fence + role (`ai`) or second-tap token + kill switch + market hours (`mine`) | **OK** |
+| Autopilot entries since 2026-11-02 | 0 non-rotation buys filled. Rotation: 9 FILLED, 439 REFUSED, all paper; `autopilot_live` false; `live_orders` holds only 2 chat buys on `mine` (ITC, JSWSTEEL), both with confirm | **OK** |
+| Refusal noise | 25 refusals a day (DLF and others over the cap) until `a4556e5` today | fixed by the other session |
+| Autopilot loss trip | The fence's daily-loss flag comes from `autopilot/service.py::_state` (`autopilot_state.tripped_day`), not `KillSwitchStore`. It tripped on 11-16 and 11-19 (31 refused entries). `/today` and the status strip read only `KillSwitchStore`, so the UI never said entries were stopped | **WRONG** (silent state) |
+| Loss limit size | `daily_loss_limit` ₹1,000 on a ₹200,000 book: a -0.5% day of unrealised loss stops a weekly rotation's buys. Owner decision, not changed | owner question |
+| Rotation inputs | yfinance directly, not the validated `daily_bars`; carries the Yahoo artifacts in 1.1 | **UNPROVEN** |
+
+### 1.7 Jobs and scheduler (last 30 days)
+
+| Check | Result | Status |
+|---|---|---|
+| Ingest loops | All 19 heartbeats fresh at 15:21 UTC | **OK** |
+| Daily pass | Failed today 16:19 IST (`ServerSelectionTimeoutError mongo:27017` during the disk-full incident); `scheduler:last_pass` still 12-04. The 09:20 catch-up should run it tomorrow. 11-27 left no recon, Picks, forward or summaries rows | **WRONG** (no same-day retry) |
+| Data quality | Last ran 12-04 (failed: flows heartbeat); skipped today because the pass died before it | **STALE** |
+| Admin alert on a failed pass | "NeoTrade data problem" alert at 18:09 IST; no alert names the daily pass itself | **UNPROVEN** |
+| `strategy_builder`, `paper_orders` marks | last 10-16 / 10-14: Lab is off and paper orders were removed | **DEAD** |
+
+### 1.8 UI freshness
+
+Pages with no "as of", stale or unproven label in their own file: Market, AI activity,
+Strategies, Weekly report, Round trip, AI trade (components may still carry one; a browser
+pass is in Phase 3). Unproven labels exist only on Ideas, Picks and AI strategy pages.
+Holdings verdict stamps show SELL/HOLD/ADD with no track record shown. **UNPROVEN**.
+
+## Phase 1 summary
+
+| Flow | Status | Evidence |
+|---|---|---|
+| Recent prices | OK | 5,353 symbol-days exact vs NSE bhavcopy |
+| Historical prices | WRONG | TRENT, CONCOR misdated; 6 demergers; holiday bars 2026-01-15 |
+| Holdings vs ledger | WRONG | 7 of 29 holdings mismatched; 2 root causes |
+| News direction | UNPROVEN (gated) | live 5d hit 45%, pre-score hit 58% |
+| Picks, suggestions, verdicts | UNPROVEN | n 0-82, all behind the Nifty |
+| Backtests | OK (determinism), WRONG (provenance) | rerun drift 1e-6; `code_sha` unknown |
+| Order gates | OK | 5 call sites, all fenced |
+| Autopilot trip in UI | WRONG | 2 silent trips |
+| Daily pass | WRONG | failed today, missed 11-27 |
+| UI freshness | UNPROVEN | 6 pages without labels |
+
+## Phase 2: AI audit (started)
+
+Calls in the 26 days to 2026-12-07 (`gemini_usage`, 189 rows; 161 are gateway calls whose
+dollar cost is not metered): about 145 calls a day, 85% of them the news pipeline
+(`news.triage` 64/day, `news.filing` 35, `news.score` 28, `news.brief` 5), then the stock note
+(`research.report` 7), chat (1.5) and summaries (3). Metered spend: $1.19. The one measured
+LLM output with a money link, news direction, shows no forward edge (1.3). Deterministic
+baselines (lexicon + event rules for news, templates for summaries) and the per-site
+comparison follow.
+
+## Phase 3: fixes
+
+| # | Fix | Commit | Test that failed before |
+|---|---|---|---|
+| F1 | `brokers/upstox.py::_plain`: the day trade book's `-EQ`/`-BE` suffix is stripped; the 4 stored rows renamed (backup `~/backups/neotrade-reliability-20261207/`). `mine_daily` heals at the next 16:00 pass (`mine/history.py::write_all` recomputes the whole curve) | 5383bc5 | `tests/test_upstox_adapter.py::test_get_trades_strips_series_suffix` |
