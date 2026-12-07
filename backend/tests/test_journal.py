@@ -257,3 +257,44 @@ def test_tied_synthesized_stamps_put_the_buy_first_but_real_fills_keep_their_ord
     assert [(t["direction"], t["pnl"]) for t in trips] == [("LONG", 50.0)]
     live = [dict(_t(1, "SELL", 5, 200.0, when), source="sync"), dict(_t(2, "BUY", 5, 190.0, when), source="sync")]
     assert build_round_trips(live)[0]["direction"] == "SHORT"
+
+
+class _DictRedis:
+    def __init__(self, **kv):
+        self.kv = dict(kv)
+
+    async def get(self, key):
+        return self.kv.get(key)
+
+    async def set(self, key, value, **_):
+        self.kv[key] = value
+
+
+async def test_sync_after_a_logged_out_day_imports_the_missed_days_from_history(monkeypatch):
+    # Prod 2026-12-03: Upstox was logged out at the 16:00 sync, so that day's buys
+    # (BIOCON, MEESHO, ...) never reached the journal.
+    from datetime import date
+    from backend.brokers.protocol import BrokerSessionState
+    from backend.journal import sync as journal_sync
+
+    missed = BrokerTrade(trade_id="h1", symbol="BIOCON", side=Side.BUY, quantity=26, price=375.3,
+                         traded_at=datetime(2026, 12, 3, 4, 0, tzinfo=timezone.utc))
+    adapter = MagicMock()
+    adapter.state = AsyncMock(return_value=BrokerSessionState.ACTIVE)
+    adapter.get_trades = AsyncMock(return_value=[])
+    adapter.get_trade_history = AsyncMock(return_value=[missed])
+    monkeypatch.setattr(journal_sync, "BROKERS", {"upstox": None})
+    monkeypatch.setattr(journal_sync, "get_broker_adapter", AsyncMock(return_value=adapter))
+    redis = _DictRedis(**{"journal:synced:alice:upstox": "2026-12-02"})
+    db = AsyncMongoMockClient()["test_db"]
+
+    await journal_sync.sync_user_trades(db, redis, None, "alice", today=date(2026, 12, 4))
+
+    assert adapter.get_trade_history.await_args.args == (date(2026, 12, 2), date(2026, 12, 3))
+    assert [t["symbol"] for t in await JournalStore(db).list_trades("alice")] == ["BIOCON"]
+    assert redis.kv["journal:synced:alice:upstox"] == "2026-12-04"
+
+    # Next sync the same day: no gap, no history call.
+    adapter.get_trade_history.reset_mock()
+    await journal_sync.sync_user_trades(db, redis, None, "alice", today=date(2026, 12, 4))
+    adapter.get_trade_history.assert_not_awaited()
