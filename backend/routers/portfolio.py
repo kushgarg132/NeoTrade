@@ -168,14 +168,11 @@ async def rebalance_candidates(user: User = Depends(get_current_user)):
     return out
 
 
-async def _prepare(request: RebalanceRequest, user: User, all_candidates: bool = False) -> dict:
-    """Everything a plan needs, priced today and scoped to the user's own
-    account. `all_candidates`: every allowed name (up to the request limit),
-    not just the ticked ones -- the AI list weighs them all."""
+async def _prepare(request: RebalanceRequest, user: User) -> dict:
+    """Everything a plan needs, priced today and scoped to the user's own account."""
     snapshot = await latest_snapshot(db.db, user.id)
     if snapshot is None:
         raise HTTPException(status_code=409, detail="Refresh your portfolio first")
-    review = snapshot  # the review's own rows (health, verdict, note) and plan, before re-scoping
     from backend.brokers.roles import brokers_for
     from backend.core.clock import SystemClock
     from backend.engine.session import IST
@@ -205,19 +202,19 @@ async def _prepare(request: RebalanceRequest, user: User, all_candidates: bool =
     held = {r["symbol"] for r in snapshot.get("holdings", [])}
     allowed = {s: (source, score) for s, source, score in await _candidate_symbols(user, held)}
     wanted = [s for s in dict.fromkeys(request.candidates) if s in allowed]
-    if all_candidates:
-        wanted = list(dict.fromkeys(wanted + list(allowed)))[:MAX_REBALANCE_CANDIDATES]
     prices = await _closes(wanted)
     candidates = [{"symbol": s, "price": prices[s], "kind": "STOCK", "sector": None,
                    "source": allowed[s][0], "score": allowed[s][1]} for s in wanted if s in prices]
-    return {"snapshot": snapshot, "review": review, "candidates": candidates, "targets": targets, "ticked": set(request.candidates),
+    return {"snapshot": snapshot, "candidates": candidates, "targets": targets,
             "lots": {s: open_lots(trades, s) for s in held}, "today": now.astimezone(IST).date()}
+
+
+RESULTS_DAYS = 30  # a results date further out than this is not a reason to act now
 
 
 async def _results_dates(symbols) -> dict[str, str]:
     """Next results date within RESULTS_DAYS per symbol, read through the fact layer."""
     from backend.ai.facts.market import next_results
-    from backend.portfolio.ai_rebalance import RESULTS_DAYS
 
     symbols = sorted(set(symbols))
     if not symbols:
@@ -241,43 +238,3 @@ async def rebalance(request: RebalanceRequest, user: User = Depends(get_current_
                          p["lots"], p["today"])
     out = _with_results(out, await _results_dates(t["symbol"] for t in out["trades"]))
     return {**out, "stale_since": p["snapshot"].get("stale_since")}
-
-
-REBALANCE_AI_PER_MINUTE = 3
-
-
-@router.post("/rebalance/ai")
-async def rebalance_ai(request: RebalanceRequest, user: User = Depends(get_current_user)):
-    """The AI's final list (portfolio/ai_rebalance.py): its target per stock,
-    clamped to the caps and planned by the same `plan_rebalance`, beside the
-    formula's plan. Same audience as the verdicts. Nothing is placed."""
-    from backend.datalayer.accuracy import news_trust
-    from backend.mine.thesis import ThesisStore
-    from backend.portfolio.ai_rebalance import ai_targets, clamp_targets, news_context
-
-    if not await verdicts_visible_to(user):
-        raise HTTPException(status_code=403, detail="The AI rebalance is not available on this account")
-    if not await allow(db.redis, f"rebalance-ai:{user.id}", REBALANCE_AI_PER_MINUTE, 60):
-        raise HTTPException(status_code=429, detail="Too many AI rebalance runs: try again in a minute")
-    p = await _prepare(request, user, all_candidates=True)
-    snapshot, targets, holdings = p["snapshot"], p["targets"], p["snapshot"].get("holdings", [])
-    ticked = [c for c in p["candidates"] if c["symbol"] in p["ticked"]]
-    formula = plan_rebalance(holdings, ticked, targets, request.new_money, p["lots"], p["today"])
-    full = p["review"]
-    context = {r["symbol"]: r for r in full.get("holdings", [])}
-    symbols = list(dict.fromkeys([r["symbol"] for r in holdings] + [c["symbol"] for c in p["candidates"]]))
-    dates = await _results_dates(symbols)
-    news = await news_context(db.db, db.redis, symbols, dates)
-    answer = await ai_targets(holdings, context, p["candidates"], targets, request.new_money, formula,
-                              full.get("plan"), p["lots"], p["today"], news=news,
-                              theses=await ThesisStore(db.db).all(user.id), trust=await news_trust(db.db))
-    if answer is None:
-        raise HTTPException(status_code=502, detail="The AI could not build a list just now: try again")
-    sector_of = {r["symbol"]: (r.get("sector") if r.get("kind") == "STOCK" else None) for r in holdings}
-    sector_of.update({c["symbol"]: None for c in p["candidates"]})
-    picked = clamp_targets(answer["targets"], sector_of, targets)
-    chosen = [c for c in p["candidates"] if picked.get(c["symbol"], 0) > 0]
-    plan = plan_rebalance(holdings, chosen, {**targets, "overrides": picked}, request.new_money, p["lots"], p["today"])
-    plan = _with_results(plan, dates)
-    return {"plan": {**plan, "stale_since": snapshot.get("stale_since")}, "targets": picked,
-            "reasons": {s: r for s, r in answer["reasons"].items() if s in picked}, "summary": answer["summary"]}

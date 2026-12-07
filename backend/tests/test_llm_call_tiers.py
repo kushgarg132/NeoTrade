@@ -16,7 +16,6 @@ EXPECTED = {
     "instruments/resolve.py": {"research.resolve"},
     "research/index_move.py": {"research.index_move"},
     "portfolio/review.py": {"portfolio.review"},
-    "portfolio/ai_rebalance.py": {"portfolio.rebalance"},
     "learning/report.py": {"learning.report"},
     "learning/hypotheses.py": {"learning.hypotheses"},
     "builder/draft.py": {"learning.builder"},

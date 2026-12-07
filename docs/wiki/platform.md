@@ -309,7 +309,6 @@ Generated from `app.routes` (FastAPI 0.141 `_IncludedRouter` walked for prefix a
 | POST | `/api/v1/portfolio/refresh` | `backend/routers/portfolio.py::refresh` | user |
 | GET | `/api/v1/portfolio/rebalance/candidates` | `backend/routers/portfolio.py::rebalance_candidates` | user |
 | POST | `/api/v1/portfolio/rebalance` | `backend/routers/portfolio.py::rebalance` (each trade row gains `next_results` via `::_results_dates` / `::_with_results`) | user |
-| POST | `/api/v1/portfolio/rebalance/ai` | `backend/routers/portfolio.py::rebalance_ai` (verdicts audience; same `next_results` rows; news context from `ai_rebalance.py::news_context`; detail on the mine-portfolio-journal page) | user |
 | WS | `/api/v1/ws` | `backend/ws/routes.py::stream` | none |
 | GET | `/docs` | `backend/server.py::redirect_docs` | none |
 | GET | `/redoc` | `backend/server.py::redirect_redoc` | none |

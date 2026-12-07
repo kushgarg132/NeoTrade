@@ -37,7 +37,6 @@ TASKS = {
     "research.resolve": Task("fast", "research"),
     "research.index_move": Task("standard", "research"),
     "portfolio.review": Task("deep", "portfolio"),
-    "portfolio.rebalance": Task("deep", "portfolio"),
     "learning.report": Task("standard", "learning"),
     "learning.hypotheses": Task("deep", "learning"),
     "learning.builder": Task("deep", "learning"),
