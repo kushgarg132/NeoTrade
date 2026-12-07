@@ -52,3 +52,12 @@ test('tradeFor matches a FILLED row to its trade by symbol, strategy and fill ti
   assert.equal(tradeFor({ ...row, status: 'REFUSED' }, trades), null);
   assert.equal(tradeFor({ ...row, strategy: 'chat' }, trades), null);
 });
+
+test('tradeFor links a SELL via exit_at and a BUY via entry_at; Today feeds it the paper trade list', async () => {
+  const closed = { id: 'c', symbol: 'Q', strategy: 'rotation', side: 'BUY', entry_at: '2026-12-01T04:00:00Z', exit_at: '2026-12-07T04:00:00Z' };
+  assert.equal(tradeFor({ status: 'FILLED', symbol: 'Q', strategy: 'rotation', side: 'SELL', at: '2026-12-07T04:00:30Z' }, [closed]), 'c');
+  assert.equal(tradeFor({ status: 'FILLED', symbol: 'Q', strategy: 'rotation', side: 'BUY', at: '2026-12-01T04:00:30Z' }, [closed]), 'c');
+  const src = (await import('node:fs')).readFileSync(new URL('../components/ai/Today.jsx', import.meta.url), 'utf8');
+  assert.match(src, /endpoints\.trades\(\{ venue: 'paper'/);
+  assert.match(src, /trades=\{list\}/);
+});

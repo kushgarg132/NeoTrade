@@ -33,7 +33,7 @@ const AiStrategy = () => {
   const name = useParams().name;
   const card = useStored(endpoints.analytics.scorecard('paper'));
   const today = useStored(endpoints.today);
-  const trades = useStored(endpoints.trades({ strategy: name, venue: 'paper', limit: 200 }));
+  const trades = useStored(endpoints.trades({ strategy: name, venue: 'paper', limit: 500 }));
   const backtest = useStored(endpoints.backtest(name));
   const forward = useForward();
   // Picks are admin-only (routers/picks.py): only an admin's picks:* page asks for the setup's grade.
@@ -45,7 +45,7 @@ const AiStrategy = () => {
   const row = strategyRow(card.data, name);
   const status = strategyStatus({ row, badge: badgeFor(forward, 'engine', name), paused: today.data?.autopilot?.paused, name });
   const bt = backtest.data;
-  const n = forward.find((r) => r.source === 'engine' && r.name === name)?.n ?? 0;
+  const n = forward.find((r) => r.source === 'engine' && r.name === name)?.n;
   const positions = useStored(endpoints.trading.positions('paper'));
   const [libCard, setLibCard] = useState(null);
   useEffect(() => {
@@ -92,7 +92,9 @@ const AiStrategy = () => {
         )}
 
         <Card title="P&L">
-          {points.length < 2 ? <p className="text-[13px] text-[var(--text-muted)]">The curve starts after its second closed trade</p> : (
+          {trades.status === 'loading' ? <Skeleton rows={3} /> : trades.status !== 'ok' ? (
+            <ErrorLine message="Couldn't load this strategy's trades." onRetry={trades.retry} />
+          ) : points.length < 2 ? <p className="text-[13px] text-[var(--text-muted)]">The curve starts after its second closed trade</p> : (
             <div className="h-[160px]">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={points}>
@@ -110,12 +112,16 @@ const AiStrategy = () => {
         {openRows.length > 0 && (
           <Card title="Open now">
             {openRows.map((t) => {
-              const p = (positions.data || {})[t.symbol] || { symbol: t.symbol, quantity: t.quantity, avg_price: t.entry_price, unrealized_pnl: 0 };
+              // No P&L figure when the position is missing or the symbol is held by more than one open trade.
+              const shared = openRows.filter((o) => o.symbol === t.symbol).length > 1;
+              const live = (positions.data || {})[t.symbol];
+              const p = live && !shared ? live : { symbol: t.symbol, quantity: t.quantity, avg_price: t.entry_price, unrealized_pnl: null };
               return <HoldingRow key={t.id} position={p} trade={{ id: t.id, strategy: t.strategy, context: t.context }} />;
             })}
           </Card>
         )}
 
+        {backtest.status === 'error' && <ErrorLine message="Couldn't load the backtest." onRetry={backtest.retry} />}
         {backtest.status === 'ok' && (
         <Card title="Backtest">
             <>

@@ -29,7 +29,7 @@ test('tradeSummary: open has no net, closed nets costs', () => {
 
 test('tradeSummary: return and unrealized', () => {
   const o = tradeSummary({ status: 'OPEN', side: 'BUY', entry_price: 100, quantity: 10, mark: 110, unrealized: 95 });
-  assert.equal(o.ret, 0.1);
+  assert.equal(o.ret, 0.095);
   assert.equal(o.unrealized, 95);
   const n = tradeSummary({ status: 'OPEN', side: 'BUY', entry_price: 100, quantity: 10 });
   assert.equal(n.ret, null);
@@ -78,7 +78,8 @@ test('reasonText, weightText, verdictLine', () => {
   assert.equal(verdictLine({ status: 'Parked' }), 'Parked');
   assert.equal(verdictLine({ status: 'Paused' }), 'Paused: losing over 30+ trades');
   assert.equal(verdictLine({ status: 'Unproven', n: 9 }), 'Unproven · 9 of 100 trades scored · needs 91 more');
-  assert.equal(verdictLine({ status: 'Unproven' }), 'Unproven · 0 of 100 trades scored · needs 100 more');
+  assert.equal(verdictLine({ status: 'Unproven' }), 'Unproven');
+  assert.equal(verdictLine({ status: 'Unproven', n: 0 }), 'Unproven · 0 of 100 trades scored · needs 100 more');
   assert.equal(verdictLine({ status: 'Proven', n: 120 }), 'Proven on 120 trades');
 });
 

@@ -27,8 +27,9 @@ export const tradeSummary = (t) => {
   const net = open ? null : gross - costs;
   const cost = (t?.entry_price || 0) * (t?.quantity || 0);
   const move = typeof t?.mark === 'number' && t.entry_price ? ((t.mark - t.entry_price) / t.entry_price) * (t.side === 'SELL' ? -1 : 1) : null;
-  const ret = open ? move : cost ? net / cost : null;
-  return { open, gross, costs, net, ret, unrealized: t?.unrealized ?? null, held: heldFor(t?.entry_at, t?.exit_at) };
+  const unrealized = t?.unrealized ?? null;
+  const ret = open ? (unrealized != null && cost ? unrealized / cost : move) : cost ? net / cost : null;
+  return { open, gross, costs, net, ret, unrealized, held: heldFor(t?.entry_at, t?.exit_at) };
 };
 
 /** symbol -> id of its open trade, from GET /trading/trades?status=OPEN. A symbol with none is absent (callers fall back to the stock). */
@@ -67,10 +68,11 @@ export const reasonText = (code, context = {}) => {
 export const weightText = (weight) => (weight == null ? null : `${+(weight * 100).toFixed(1)}% of the book`);
 
 /** One line on whether a strategy has earned trust. */
-export const verdictLine = ({ status, n = 0 } = {}) => {
+export const verdictLine = ({ status, n } = {}) => {
   if (status === 'Parked') return 'Parked';
   if (status === 'Paused') return 'Paused: losing over 30+ trades';
   if (status === 'Proven') return `Proven on ${n} trades`;
+  if (n == null) return 'Unproven';
   return `Unproven · ${n} of ${MIN_N} trades scored · needs ${MIN_N - n} more`;
 };
 

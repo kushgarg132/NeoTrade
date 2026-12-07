@@ -96,7 +96,7 @@ const AiTrade = () => {
         <Hero
           label={s.open ? `Unrealised · open ${s.held}` : 'Net after charges'}
           value={s.open ? (s.unrealized ?? t.entry_price * t.quantity) : s.net}
-          format={(v) => inr(v, { sign: s.open ? s.unrealized != null : true })}
+          format={(v) => (s.open && s.unrealized == null ? '–' : inr(v, { sign: true }))}
           change={s.ret != null ? <DeltaChip pct={s.ret * 100} /> : s.open ? <span className="text-[13px] text-[var(--text-muted)]">Price not in yet</span> : null}
         >
           {s.open ? (

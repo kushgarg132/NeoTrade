@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 import Card from '../ui/Card';
@@ -20,14 +20,12 @@ const day = (d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', mon
  *  `log`, `plan`, `positions` are the page's loaders ({ loaded, error, data, retry }). */
 const Today = ({ log, plan, positions, onAllHoldings }) => {
   const summary = useLoad(useCallback(() => api.get(endpoints.summaries.activity).then((r) => r.data), []));
-  const [open, setOpen] = useState({});
-  const symbols = Object.keys(positions.data || {}).sort().join(',');
-  // Positions carry no trade id: map symbol -> open trade once. A failed fetch just leaves rows linking to the stock.
-  useEffect(() => {
-    let live = true;
-    api.get(endpoints.trades({ status: 'OPEN', venue: 'paper' })).then((r) => live && setOpen(openTrades(r.data))).catch(() => {});
-    return () => { live = false; };
-  }, [symbols]);
+  // Open and closed paper trades: fills link to either, and positions map symbol -> open trade. A failed fetch leaves rows linking to the stock.
+  const trades = useLoad(useCallback(() => api.get(endpoints.trades({ venue: 'paper', limit: 500 })).then((r) => r.data), []));
+  const { reload } = trades;
+  useEffect(() => { if (log.data) reload(); }, [log.data, reload]); // the log refreshes on autopilot events and the 60s poll
+  const list = trades.data || [];
+  const open = openTrades(list);
   const p = plan.data?.plan;
   const rows = todayRows(log.data?.rows);
   const top = movers(positions.data);
@@ -42,7 +40,7 @@ const Today = ({ log, plan, positions, onAllHoldings }) => {
           <Card title="What it did today">
             <Empty title="Nothing yet today" body={p?.next_rebalance ? `Next rebalance ${day(p.next_rebalance)}.` : 'The AI acts when the market opens.'} />
           </Card>
-        ) : <Day label="What it did today" list={rows} fold trades={Object.values(open)} />}
+        ) : <Day label="What it did today" list={rows} fold trades={list} />}
       <AiSummary title="What the AI did today and why" state={summary} emptyBody="Written after the close on days the AI acts or plans." />
 
       {positions.error ? <ErrorLine message="Couldn't load the AI's positions." onRetry={positions.retry} />

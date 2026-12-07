@@ -14,7 +14,8 @@ const HoldingRow = ({ position: p, trade, planHolding, nextRebalance }) => {
   const stop = trade?.context?.stop;
   const target = trade?.context?.target;
   const hasBar = typeof stop === 'number' && typeof target === 'number';
-  const mark = p.avg_price + p.unrealized_pnl / p.quantity;
+  const known = p.unrealized_pnl != null;
+  const mark = known ? p.avg_price + p.unrealized_pnl / p.quantity : p.avg_price;
   const pnl = p.unrealized_pnl;
   const note = hasBar ? null
     : planHolding?.rank && nextRebalance ? `Rank ${planHolding.rank} · rebalance ${day(nextRebalance)}`
@@ -27,8 +28,8 @@ const HoldingRow = ({ position: p, trade, planHolding, nextRebalance }) => {
         symbol={p.symbol}
         dense
         sub={<>{trade?.strategy ? `${strategyName(trade.strategy)} · ` : ''}{p.quantity} @ <span className="private">{px(p.avg_price)}</span></>}
-        right={`${inr(pnl, { sign: true })} (${pct(pnl / (p.quantity * p.avg_price || 1), { sign: true })})`}
-        rightTone={pnl > 0 ? 'gain' : pnl < 0 ? 'loss' : 'neutral'}
+        right={known ? `${inr(pnl, { sign: true })} (${pct(pnl / (p.quantity * p.avg_price || 1), { sign: true })})` : '–'}
+        rightTone={!known ? 'neutral' : pnl > 0 ? 'gain' : pnl < 0 ? 'loss' : 'neutral'}
       />
       {hasBar && <div className="pl-10 pb-2"><PositionBar stop={stop} target={target} entry={p.avg_price} mark={mark} /></div>}
       {note && <p className="pl-10 pb-2 text-[12px] text-[var(--text-muted)]">{note}</p>}

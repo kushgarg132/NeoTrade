@@ -11,8 +11,8 @@ const AiActivity = () => {
   const log = useLoad(useCallback(() => api.get(endpoints.settings.autopilotLog).then((r) => r.data), []));
   // Open and closed paper trades: a fill links to whichever it belongs to. A failed fetch just leaves rows unlinked.
   const trades = useLoad(useCallback(() => api.get(endpoints.trades({ venue: 'paper', limit: 500 })).then((r) => r.data), []));
-  useRefetchOn(['autopilot'], log.reload);
-  const state = { loaded: !log.loading, error: log.error, data: log.data, retry: log.reload };
+  useRefetchOn(['autopilot'], () => { log.reload(); trades.reload(); });
+  const state = { loaded: !log.loading || log.data != null, error: log.error, data: log.data, retry: log.reload };
   return (
     <Layout>
       <PageHeader title="Activity" back="/ai" backLabel="AI" />
