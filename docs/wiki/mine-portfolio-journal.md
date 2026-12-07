@@ -53,7 +53,7 @@ callers then treat every broker as mine (`mine or None` / `if mine`).
 | backend/routers/mine.py | `/mine/*` | `mine.py::overview`, `::mine_history`, `::tax`, `::stock_detail`, `::get_thesis`, `::put_thesis`, `::mine_actions`, `::dismiss_action`, `::snooze_action`, `::_month_contributions`, `TAX_FIRST_FY` |
 | backend/routers/portfolio.py | `/portfolio*`; verdict masking | `portfolio.py::get_portfolio`, `::refresh`, `::rebalance`, `::rebalance_candidates`, `::present`, `::mask_row`, `::_results_dates`, `::_with_results`, `::verdicts_visible_to`, `::with_suggestions`, `::_candidate_symbols` |
 | backend/routers/journal.py | `/journal*` | `journal.py::get_journal`, `::sync_journal`, `::import_console_csv`, `::import_upstox`, `::set_round_trip_note`, `::get_learning`, `::get_beta_metrics`, `::get_beta_users` |
-| backend/routers/today.py | `/today`, `/today/attention`, `/today/reconciliation` | `today.py::today`, `::attention`, `::reconciliation`, `::_changes` (since last trading day: AI fills, newest plan, sent alerts), `::_accounts`, `::_needs_you`, `::_mine_actions`, `::_setup` (steps `prefs.py::SETUP_STEP_IDS`; prefs `setup_skipped` count as done, row `skipped`), `::_autopilot`, `::_backdrop`, `_STATE_CACHE` |
+| backend/routers/today.py | `/today`, `/today/attention`, `/today/reconciliation` | `today.py::today`, `::attention`, `::reconciliation`, `::_changes` (since last trading day: AI fills, newest plan, sent alerts), `::_accounts`, `::_needs_you`, `::_ai_stopped`, `::_mine_actions`, `::_setup` (steps `prefs.py::SETUP_STEP_IDS`; prefs `setup_skipped` count as done, row `skipped`), `::_autopilot`, `::_backdrop`, `_STATE_CACHE` |
 
 ## Data
 
@@ -314,7 +314,7 @@ All routes are mounted under `settings.API_PREFIX` (`/api/v1`) with `get_current
 | GET /journal/beta-metrics | `routers/journal.py::get_beta_metrics` | admin | `beta.py::beta_metrics` keys |
 | GET /journal/beta-users | `routers/journal.py::get_beta_users` | admin | list of `{name, email, created_at, last_open}`; both dates are IST days, `last_open` null if never opened |
 | GET /today | `routers/today.py::today` | user | `market,accounts,live_armed,kill_switch,pulse,needs_you,mine_actions,mine_actions_total,scoreboard,proposals_total,ai_activity,autopilot,setup,backdrop,errors` |
-| GET /today/attention | `::attention` | user | `{count, accounts, kill_switch, live_armed}`: `count` is `_needs_you` only; the rest feed the shell's status strip (`components/layout/StatusStrip.jsx`) |
+| GET /today/attention | `::attention` | user | `{count, accounts, kill_switch, ai_stopped, live_armed}` (`ai_stopped` = `::_ai_stopped`: `autopilot_state.tripped_day` is today, the autopilot's own loss trip; also a `needs_you` item `ai_loss_limit`): `count` is `_needs_you` only; the rest feed the shell's status strip (`components/layout/StatusStrip.jsx`) |
 
 ## Gotchas and known issues
 

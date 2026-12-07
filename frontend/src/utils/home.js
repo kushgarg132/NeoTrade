@@ -71,11 +71,12 @@ export const newsWhy = (m) => {
 const BROKERS = { kite: 'Kite', upstox: 'Upstox', angel_one: 'Angel One' };
 
 /** What needs attention on every page (GET /today/attention or /today), most severe first: the kill switch,
- *  live money armed, then each broker login that expired. `danger` marks the kill switch, the one red strip. */
+ *  the AI account's own loss stop, live money armed, then each broker login that expired. `danger` marks the kill switch, the one red strip. */
 export const alerts = (today) => {
   const t = today || {};
   const out = [];
   if (t.kill_switch?.tripped) out.push({ id: 'kill', text: 'Daily loss limit hit: live trading stopped', to: '/ai', action: 'See AI', danger: true });
+  if (t.ai_stopped) out.push({ id: 'ai-loss', text: 'AI account hit its daily loss limit: no new buys today', to: '/ai', action: 'See AI' });
   const armed = t.live_armed;
   if (armed?.autopilot || armed?.strategies?.length) {
     out.push({ id: 'live', text: `Live money armed${armed.autopilot ? ': autopilot' : ''}${armed.strategies?.length ? ` · ${armed.strategies.length} strateg${armed.strategies.length === 1 ? 'y' : 'ies'}` : ''}`, to: '/ai', action: 'Stop' });

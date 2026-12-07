@@ -73,8 +73,14 @@ async def _ideas(user_id: str) -> list[dict]:
 RECON_FRESH_DAYS = 4  # a weekend plus a day: older results are not today's truth
 
 
+async def _ai_stopped(user_id: str, now: datetime) -> bool:
+    """The autopilot's own daily-loss trip (`autopilot/service.py::_state`), separate from KillSwitchStore."""
+    state = await db.db["autopilot_state"].find_one({"_id": user_id}, {"tripped_day": 1}) or {}
+    return state.get("tripped_day") == now.astimezone(IST).date().isoformat()
+
+
 async def _needs_you(user_id: str, accounts: Optional[dict], kill: Optional[dict], now: datetime,
-                     admin: bool = False) -> list[dict]:
+                     admin: bool = False, ai_stopped: bool = False) -> list[dict]:
     """The app's own nags: logins, the kill switch, interrupted approvals,
     chat cards, guardrails, broker reconciliation, and (admin) data quality.
     Holding items (exits, verdicts, ideas) are Mine's "Needs you" list
@@ -92,6 +98,9 @@ async def _needs_you(user_id: str, accounts: Optional[dict], kill: Optional[dict
     if kill and kill.get("tripped"):
         items.append({"kind": "kill_switch", "title": "Daily loss limit hit: live trading stopped",
                       "detail": kill.get("reason") or "", "link": "/journal?tab=guardrails"})
+    if ai_stopped:
+        items.append({"kind": "ai_loss_limit", "title": "AI account hit its daily loss limit: no new autopilot buys today",
+                      "detail": "Sells still run. It resets at the next session.", "link": "/ai"})
     async for s in db.db["suggestions"].find({"user_id": user_id, "status": "NEEDS_REVIEW"}):
         items.append({"kind": "review", "title": f"Check {s['symbol']}: an approval was interrupted",
                       "detail": s.get("reason") or "Check your broker's order book before approving again.",
@@ -265,6 +274,7 @@ async def today(user: User = Depends(get_current_user), broker_states=Depends(ge
         "ai_activity": db.db["autopilot_log"].find({"user_id": user.id}, {"_id": 0, "user_id": 0})
         .sort("at", -1).limit(5).to_list(length=5),
         "mine_actions": _mine_actions(user.id, now),
+        "ai_stopped": _ai_stopped(user.id, now),
     })
     accounts, tripped, log = first["accounts"], first["kill_switch"], first["ai_activity"]
     kill = {"tripped": bool(tripped), "reason": (tripped or {}).get("reason")} if "kill_switch" not in errors else None
@@ -274,7 +284,7 @@ async def today(user: User = Depends(get_current_user), broker_states=Depends(ge
 
     coros = {
         "pulse": digest.cached_pulse(db.db, user.id, now),
-        "needs_you": _needs_you(user.id, accounts, kill, now, admin),
+        "needs_you": _needs_you(user.id, accounts, kill, now, admin, bool(first["ai_stopped"])),
         "proposals_total": _ideas(user.id),
         "changes": _changes(user.id, now),
         "autopilot": _autopilot(user.id, prefs),
@@ -304,7 +314,7 @@ async def today(user: User = Depends(get_current_user), broker_states=Depends(ge
         "accounts": accounts,
         "live_armed": {"autopilot": bool(prefs.get("autopilot_enabled") and prefs.get("autopilot_live")),
                        "strategies": prefs.get("live_strategies") or []},
-        "kill_switch": kill,
+        "kill_switch": kill, "ai_stopped": bool(first["ai_stopped"]),
         "pulse": got["pulse"],
         "needs_you": got["needs_you"] or [],
         "mine_actions": acts[:TOP_ACTIONS],
@@ -338,8 +348,9 @@ async def attention(user: User = Depends(get_current_user), broker_states=Depend
     tripped = await KillSwitchStore(db.db).is_tripped(user.id, now.astimezone(IST).date())
     kill = {"tripped": bool(tripped), "reason": (tripped or {}).get("reason")}
     # The shell's status strip reads the same three facts /today alerts on, on every page.
-    return {"count": len(await _needs_you(user.id, accounts, kill, now, user.role == "admin")),
-            "accounts": accounts or {}, "kill_switch": kill,
+    ai_stopped = await _ai_stopped(user.id, now)
+    return {"count": len(await _needs_you(user.id, accounts, kill, now, user.role == "admin", ai_stopped)),
+            "accounts": accounts or {}, "kill_switch": kill, "ai_stopped": ai_stopped,
             "live_armed": {"autopilot": bool(prefs.get("autopilot_enabled") and prefs.get("autopilot_live")),
                            "strategies": prefs.get("live_strategies") or []}}
 

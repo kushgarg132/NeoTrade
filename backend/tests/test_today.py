@@ -258,6 +258,18 @@ def test_attention_counts_what_needs_the_user_but_not_practice_proposals(monkeyp
     assert body["live_armed"] == {"autopilot": False, "strategies": []}
 
 
+def test_the_autopilots_own_loss_trip_shows_on_today_and_the_strip(monkeypatch):
+    # Prod 2026-11-16 and 11-19: the fence refused 31 buys for "daily loss limit" while
+    # Today and the status strip, reading only KillSwitchStore, showed nothing.
+    client, db = _client(monkeypatch)
+    day = NOW.astimezone(IST).date().isoformat()
+    _seed(db, autopilot_state=[{"_id": "alice", "tripped_day": day}, {"_id": "bob", "tripped_day": day}])
+    body = client.get("/api/v1/today/attention").json()
+    assert body["ai_stopped"] is True and body["kill_switch"]["tripped"] is False
+    items = [n for n in client.get("/api/v1/today").json()["needs_you"] if n["kind"] == "ai_loss_limit"]
+    assert len(items) == 1 and "no new autopilot buys today" in items[0]["title"]
+
+
 def test_a_broker_reconciliation_mismatch_is_a_do_today_item(monkeypatch):
     client, db = _client(monkeypatch)
     day = NOW.astimezone(IST).date().isoformat()
