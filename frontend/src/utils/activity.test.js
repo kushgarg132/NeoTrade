@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groupActivity, sources, tally } from './activity.js';
+import { groupActivity, sources, tally, todayRows, tradeFor } from './activity.js';
 
 const now = new Date('2026-10-30T12:00:00Z');
 const rows = [
@@ -37,4 +37,18 @@ test('foldRefusals keeps fills in order and names the commonest refusal reason',
   assert.equal(f.refused.length, 3);
   assert.deepEqual([f.reason, f.reasonCount], ['parked', 2]);
   assert.deepEqual(foldRefusals([{ status: 'FILLED' }]).reason, null);
+});
+
+test('todayRows keeps rows on now\'s IST date', () => {
+  const at = ['2026-12-07T18:45:00Z', '2026-12-07T04:00:00Z'];
+  assert.deepEqual(todayRows(at.map((a) => ({ at: a })), new Date('2026-12-07T10:00:00Z')).map((r) => r.at), [at[1]]);
+});
+
+test('tradeFor matches a FILLED row to its trade by symbol, strategy and fill time', () => {
+  const trades = [{ id: 't', symbol: 'Z', strategy: 'rotation', side: 'BUY', entry_at: '2026-11-09T03:50:42Z', exit_at: '2026-11-23T03:50:15.8Z' }];
+  const row = { status: 'FILLED', symbol: 'Z', strategy: 'rotation', side: 'SELL', at: '2026-11-23T03:50:15Z' };
+  assert.equal(tradeFor(row, trades), 't');
+  assert.equal(tradeFor({ ...row, side: 'BUY', at: '2026-11-09T03:50:40Z' }, trades), 't');
+  assert.equal(tradeFor({ ...row, status: 'REFUSED' }, trades), null);
+  assert.equal(tradeFor({ ...row, strategy: 'chat' }, trades), null);
 });

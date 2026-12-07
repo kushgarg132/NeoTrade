@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openTradeIds, strategyRow, strategyStatus, tradeSummary } from './aiDetail.js';
+import { openTradeIds, strategyRow, strategyStatus, tradeSummary, openTrades, reasonText, weightText, verdictLine, equityPoints, movers, aiTab } from './aiDetail.js';
 
 test('strategyRow finds by name, null when absent', () => {
   const card = { strategies: [{ strategy: 'a', net: 1 }] };
@@ -50,4 +50,33 @@ test('closedTrades: net after charges, newest first, totals', async () => {
   assert.deepEqual(rows.map((r) => [r.id, r.net, r.ret]), [['b', -5, -0.05], ['a', 8, 0.08]]);
   assert.equal(total, 3);
   assert.equal(wins, 1);
+});
+
+test('openTrades: id and strategy; a symbol with two open trades is absent', () => {
+  assert.deepEqual(openTrades([{ id: 'a', symbol: 'X', status: 'OPEN', strategy: 'rotation' }, { id: 'b', symbol: 'Y', status: 'OPEN', strategy: 'chat' }, { id: 'c', symbol: 'Y', status: 'OPEN', strategy: 'rotation' }]), { X: { id: 'a', strategy: 'rotation' } });
+});
+
+test('reasonText, weightText, verdictLine', () => {
+  assert.equal(reasonText('rotation_top_rank', { week: '2026-W46' }), 'Ranked near the top on momentum for week 46');
+  assert.equal(reasonText('rotation_top_rank'), 'Ranked near the top on momentum');
+  assert.equal(reasonText('made_up_code'), 'made_up_code');
+  assert.match(reasonText('analyst_bullish_verdict'), /analyst/);
+  assert.match(reasonText('picks:pullback'), /Picks/);
+  assert.equal(weightText(0.125), '12.5% of the book');
+  assert.equal(weightText(undefined), null);
+  assert.equal(verdictLine({ status: 'Parked' }), 'Parked');
+  assert.equal(verdictLine({ status: 'Paused' }), 'Paused: losing over 30+ trades');
+  assert.equal(verdictLine({ status: 'Unproven', n: 9 }), 'Unproven · 9 of 100 trades scored · needs 91 more');
+  assert.equal(verdictLine({ status: 'Unproven' }), 'Unproven · 0 of 100 trades scored · needs 100 more');
+  assert.equal(verdictLine({ status: 'Proven', n: 120 }), 'Proven on 120 trades');
+});
+
+test('equityPoints, movers, aiTab', () => {
+  assert.deepEqual(equityPoints([
+    { status: 'CLOSED', exit_at: '2026-11-23T03:50:00Z', realized_pnl: -172.2, costs: 86.51 },
+    { status: 'OPEN', exit_at: null, realized_pnl: 0, costs: 20 },
+    { status: 'CLOSED', exit_at: '2026-11-10T05:00:00Z', realized_pnl: 300, costs: 10 },
+  ]), [{ date: '2026-11-10', net: 290 }, { date: '2026-11-23', net: 31.29 }]);
+  assert.deepEqual(movers({ A: { symbol: 'A', quantity: 1, avg_price: 100, unrealized_pnl: 2 }, B: { symbol: 'B', quantity: 1, avg_price: 100, unrealized_pnl: -9 }, C: { symbol: 'C', quantity: 0, avg_price: 1, unrealized_pnl: 50 } }).map((p) => p.symbol), ['B', 'A']);
+  assert.equal(aiTab('scoreboard'), 'record'); assert.equal(aiTab('positions'), 'holdings'); assert.equal(aiTab('activity'), 'today'); assert.equal(aiTab('holdings'), 'holdings');
 });

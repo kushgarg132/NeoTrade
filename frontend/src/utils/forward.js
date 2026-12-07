@@ -1,4 +1,4 @@
-const MIN_N = 100;
+export const MIN_N = 100;
 
 /** The proven/unproven label for one (source, name) in the scorecard rows; null when it has no scored records yet. */
 export const badgeFor = (rows, source, name) => {

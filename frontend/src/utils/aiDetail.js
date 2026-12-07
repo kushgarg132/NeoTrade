@@ -1,4 +1,5 @@
 /** Pure helpers for the AI strategy and trade pages. */
+import { MIN_N } from './forward.js';
 
 /** The scorecard row for one strategy, or null when it has no trades yet. */
 export const strategyRow = (card, name) => (card?.strategies || []).find((s) => s.strategy === name) || null;
@@ -33,6 +34,61 @@ export const openTradeIds = (trades) => {
   (trades || []).filter((t) => t.status === 'OPEN' && t.id != null).forEach((t) => { by[t.symbol] = t.symbol in by ? null : t.id; });
   return by;
 };
+
+/** symbol -> { id, strategy } of its open trade; a symbol with two or more open trades is absent. */
+export const openTrades = (trades) => {
+  const by = {};
+  (trades || []).filter((t) => t.status === 'OPEN' && t.id != null).forEach((t) => { by[t.symbol] = t.symbol in by ? null : { id: t.id, strategy: t.strategy }; });
+  return Object.fromEntries(Object.entries(by).filter(([, v]) => v));
+};
+
+// Codes the engine emits (backend/strategies/longterm/analyst_verdict.py); factor and Picks trades carry only their strategy name.
+const REASON_TEXT = {
+  analyst_bullish_verdict: "The AI analyst's verdict on this stock turned bullish.",
+  analyst_verdict: "The AI analyst's verdict on this stock turned bullish.",
+  factor_momentum_lowvol: 'Held for strong momentum and low volatility in the scheduled rebalance.',
+};
+
+/** A reason code as one plain sentence; an unknown code comes back as is. */
+export const reasonText = (code, context = {}) => {
+  if (code === 'rotation_top_rank') {
+    const n = /W(\d+)/.exec(context.week || '')?.[1];
+    return n ? `Ranked near the top on momentum for week ${Number(n)}` : 'Ranked near the top on momentum';
+  }
+  if (String(code).startsWith('picks:')) return 'A Picks setup had its entry conditions line up.';
+  return REASON_TEXT[code] || code;
+};
+
+/** "12.5% of the book", null when there is no weight. */
+export const weightText = (weight) => (weight == null ? null : `${+(weight * 100).toFixed(1)}% of the book`);
+
+/** One line on whether a strategy has earned trust. */
+export const verdictLine = ({ status, n = 0 } = {}) => {
+  if (status === 'Parked') return 'Parked';
+  if (status === 'Paused') return 'Paused: losing over 30+ trades';
+  if (status === 'Proven') return `Proven on ${n} trades`;
+  return `Unproven · ${n} of ${MIN_N} trades scored · needs ${MIN_N - n} more`;
+};
+
+/** Closed trades by exit time as a running net (realized - costs): [{ date (IST), net }]. */
+export const equityPoints = (trades) => {
+  let net = 0;
+  return (trades || []).filter((t) => t.status === 'CLOSED')
+    .sort((a, b) => String(a.exit_at).localeCompare(String(b.exit_at)))
+    .map((t) => {
+      net += (t.realized_pnl ?? 0) - (t.costs ?? 0);
+      return { date: new Date(t.exit_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }), net: Math.round(net * 100) / 100 };
+    });
+};
+
+/** The n open positions that moved most against their cost, either way. positions: object or array. */
+export const movers = (positions, n = 3) => {
+  const move = (p) => Math.abs((p.unrealized_pnl ?? 0) / ((p.quantity || 1) * (p.avg_price || 1)));
+  return Object.values(positions || {}).filter((p) => p.quantity).sort((a, b) => move(b) - move(a)).slice(0, n);
+};
+
+/** Old tab names keep working: scoreboard -> record, positions -> holdings, activity -> today. */
+export const aiTab = (raw) => ({ scoreboard: 'record', positions: 'holdings', activity: 'today' }[raw] || raw);
 
 /** AI -> Positions -> Closed: closed trades newest first, each with its net P&L (after charges) and return on
  *  cost, plus the totals. */
