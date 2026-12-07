@@ -19,9 +19,9 @@ async def test_routed_database_sends_market_data_collections_to_the_local_mongo(
     main, local = AsyncMongoMockClient()["d"], AsyncMongoMockClient()["d"]
     db = RoutedDatabase(main, local)
     await db["daily_bars"].insert_one({"s": 1})
-    await db.news_history.insert_one({"s": 2})
+    await db.news_items.insert_one({"s": 2})
     await db["users"].insert_one({"s": 3})
     await db.watchlist.insert_one({"s": 4})
-    assert sorted(await local.list_collection_names()) == ["daily_bars", "news_history"]
+    assert sorted(await local.list_collection_names()) == ["daily_bars", "news_items"]
     assert sorted(await main.list_collection_names()) == ["users", "watchlist"]
     assert sorted(await db.list_collection_names()) == ["users", "watchlist"]  # non-collection calls: Atlas

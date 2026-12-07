@@ -34,7 +34,7 @@ from backend.ai.sentiment import weighted_sentiment
 from backend.ai.analyst import _extract_json
 from backend.datalayer.headlines import _title_key
 from backend.configs.settings import settings
-from backend.datalayer import news_sources
+from backend.datalayer import lexicon, news_sources
 from backend.datalayer.prices import priority_symbols
 from backend.llm import llm_failed, llm_service
 from backend.marks import QUOTE_KEY
@@ -334,16 +334,40 @@ async def _triage_batch(db, docs: list[dict], now: datetime, coll: str = COLLECT
                 "status": IRRELEVANT, "relevant": False, "triaged_at": now}})
 
 
+# D10 hybrid (owner, 2026-12-07): the rules decide the clear cases, the LLM only the rest. The audit
+# measured no lift for the LLM over these rules (docs/audits/2026-12-07-reliability-audit.md, Phase 2).
+MARKET_WORDS = re.compile(r"\b(nifty|sensex|bse|nse|stocks?|shares?|markets?|ipos?|sebi|rbi|repo rate|rupee|fiis?|diis?|"
+                          r"inflation|gdp|earnings|q[1-4]|dividends?|buyback|crude|brent)\b", re.I)
+
+
+def rule_scope(doc: dict) -> Optional[str]:
+    """The scope the rules give an item they keep (a followed symbol, or a market word in the title), else
+    None: the LLM triages it. Scope is the feed's hint, else COMPANY when it names a stock."""
+    if not (doc.get("symbols") or MARKET_WORDS.search(doc.get("title") or "")):
+        return None
+    hint = doc.get("scope_hint")
+    return hint if hint in SCOPES else ("COMPANY" if doc.get("symbols") else "MARKET")
+
+
 async def triage(db, now: Optional[datetime] = None, calls: int = TRIAGE_CALLS_PER_PASS) -> int:
     now = now or datetime.now(timezone.utc)
     await retry_failed(db, now)
+    kept = 0
+    async for doc in db[COLLECTION].find({"status": NEW}):
+        scope = rule_scope(doc)
+        if scope:
+            kept += 1
+            await db[COLLECTION].update_one({"_id": doc["_id"]}, {"$set": {
+                "status": TRIAGED, "attempts": 0, "relevant": True, "scope": scope, "themes": [],
+                "region": "OTHER" if scope == "GLOBAL" else "IN", "triaged_by": "rule", "triaged_at": now,
+                "expire_at": now + RELEVANT_TTL}})
     # Retried items (retries set) after fresh ones; a missing field sorts first.
     docs = await db[COLLECTION].find({"status": NEW}).sort([("retries", 1), ("fetched_at", 1)]).limit(
         TRIAGE_BATCH * calls).to_list(length=None)
     batches = [docs[i:i + TRIAGE_BATCH] for i in range(0, len(docs), TRIAGE_BATCH)]
     await asyncio.gather(*(_triage_batch(db, b, now) for b in batches))
     await _prune(db, now)
-    return len(docs)
+    return kept + len(docs)
 
 
 # Measured on 3 days of prod (2,443 scored): 0.7 caught 71 rewrites of one
@@ -480,6 +504,41 @@ async def _score_batch(db, docs, names, sector_of, sectors, now, coll: str = COL
         await db[coll].update_one({"_id": doc["_id"]}, {"$set": {
             "status": SCORED, "impacts": impacts, "event": (s.event if s else "")[:120], "scored_at": now,
             "model": model, "prompt": prompt_id("score_market_news"), "material": any(i["impact"] >= MATERIALITY_THRESHOLD for i in impacts)}})
+
+
+def rule_impacts(doc: dict, names: dict[str, str]) -> Optional[list[dict]]:
+    """The lexicon's read of a title, as impacts on its followed symbols (or on the market for market-wide
+    news), or None when the lexicon finds no sign or there is no target: the LLM scores it then.
+    ponytail: impact = 3 + 2 x |strength|, so an event phrase or two lexicon words reach MATERIALITY_THRESHOLD;
+    the audit found the LLM's impact uncorrelated with move size, so neither is measured better."""
+    strength = lexicon.score(doc.get("title") or "")
+    if not strength:
+        return None
+    symbols = [s for s in doc.get("symbols", []) if s in names][:NOTE_SYMBOLS]
+    if symbols:
+        targets = [("symbol", s) for s in symbols]
+    elif doc.get("scope") in ("MARKET", "MACRO", "GLOBAL"):
+        targets = [("market", MARKET_TARGET)]
+    else:
+        return None
+    direction, impact = max(-1.0, min(1.0, strength / 4)), min(10.0, 3.0 + 2 * abs(strength))
+    return [{"type": t, "target": x, "direction": direction, "impact": impact, "horizon": "days", "priced_in": None}
+            for t, x in targets]
+
+
+async def rule_score(db, names: dict[str, str], now: Optional[datetime] = None) -> int:
+    """Scores every waiting item the lexicon can read, with no LLM call; the rest wait for `score`."""
+    now = now or datetime.now(timezone.utc)
+    done = 0
+    async for doc in db[COLLECTION].find({"status": TRIAGED, "published_at": {"$gte": now - SCORE_MAX_AGE}}):
+        impacts = rule_impacts(doc, names)
+        if impacts is None:
+            continue
+        done += 1
+        await db[COLLECTION].update_one({"_id": doc["_id"]}, {"$set": {
+            "status": SCORED, "impacts": impacts, "event": doc["title"][:120], "scored_at": now, "model": "lexicon",
+            "prompt": lexicon.VERSION, "material": any(i["impact"] >= MATERIALITY_THRESHOLD for i in impacts)}})
+    return done
 
 
 async def score(db, names, sector_of, priority: set[str], calls: int, now: Optional[datetime] = None, redis=None) -> int:
@@ -670,11 +729,12 @@ async def process_loop(db, redis) -> None:
     if (active or time.time() - _last_llm_pass >= OFF_PROCESS_SECONDS) and enabled:
         _last_llm_pass = time.time()
         triaged = await triage(db, calls=TRIAGE_CALLS_PER_PASS if active else OFF_TRIAGE_CALLS)
+        scored = await rule_score(db, names)
         priority = await priority_symbols(db)
         # Off-hours the pass is already hourly, so it scores whatever waits.
         calls = await _deep_budget(redis, 1) if await (_score_due(db, priority, now) if active else
                                                        db[COLLECTION].count_documents({"status": TRIAGED}, limit=1)) else 0
-        scored = await score(db, names, sector_of, priority, calls, redis=redis) if calls else 0
+        scored += await score(db, names, sector_of, priority, calls, redis=redis) if calls else 0
     if scored or time.time() - _last_aggregate >= AGGREGATE_EVERY_SECONDS:
         await aggregate(db, redis, names, sector_of)
         _last_aggregate = time.time()

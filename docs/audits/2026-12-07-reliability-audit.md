@@ -270,6 +270,24 @@ How each item was checked:
 
 D1 to D8 total about 7,400 lines (code, tests and UI). D3's order paths are left out until the owner answers.
 
+### Phase 4 applied (2026-12-07, owner-approved)
+
+- **D1, D2, D3, D4, D5, D9: deleted** (`41a778c`): the builder, learning and re-tune, the intraday and long-term
+  engine with its runner, gates and run store, options, analyst verdicts, the suggestions scan and inbox, and the
+  news scan loop. Kept on purpose, because live features use them: `autopilot/service.py` (submit and exits, including
+  exits of old engine trades), `suggestions/service.py::execute_live_order` and `::fill_on_paper`,
+  `suggestions/exits.py`, the fence, the kill switch and `risk/live_confirm.py`. The fence's `paused` and
+  `BACKTESTED_SOURCES` checks were left as they are (no gate change without the owner).
+- **D6: deleted** (`58dba30`). Follow-ups that read the deleted scan: the weekly ideas card and the review's
+  Add list (`5565337`).
+- **D7:** `delivery`, `trade_plans`, `plan_scorecards` dumped to `~/backups/neotrade-phase4-20261207/` and dropped.
+  `insider_trades` kept for a rebuilt feed (owner). The rebuild is blocked: NSE's `corporates-pit` API returns
+  no rows to this VM on either domain, with or without cookies.
+- **D8:** `news_history`, `news_history_outcomes`, `news_history_fetch` dumped to the same folder and dropped.
+- **D10: hybrid** (owner's choice). Rules keep items with a followed symbol or a market word; the lexicon
+  (`datalayer/lexicon.py`) scores every signed title. The LLM triages and scores only what the rules leave.
+  Filing scoring (`datalayer/filings.py`) is unchanged.
+
 ## Phase 5: recommendations, ranked by impact over effort
 
 ### 1. Trust

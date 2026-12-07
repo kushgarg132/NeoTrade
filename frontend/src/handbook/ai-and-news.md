@@ -154,13 +154,16 @@ Ingest loops in `backend/datalayer/`:
    (5 min) and NSE corporate filings. Each story is stored once in `news_items` (id = hash of
    the normalised title); company symbols are tagged by name, unique first word and ticker
    (`news.py::build_aliases`).
-2. **Triage** — `news_process` (5 min): one fast call keeps anything that could move Indian
-   stocks. Dropped items live 7 days; kept items 2 years as learning data. NSE filings skip triage.
+2. **Triage** — `news_process` (5 min): the rules keep any item that names a followed stock or has a
+   market word in its title (`news.py::rule_scope`); one fast call decides only the rest (D10, 2026-12-07:
+   the audit found no lift for the LLM over these rules). Dropped items live 7 days; kept items 2 years as learning data. NSE filings skip triage.
    Before scoring, `news.py::_prune` also drops (with `skip_reason`) rewrites of a story scored or
    queued in the last day (title word overlap ≥ 0.7), company news naming no followed symbol, and
    non-Latin-script copies.
-3. **Score** — one call gives each item `impacts[]` on the market (`INDIA`), an NSE
-   industry, or a followed symbol; impact ≥ 6 marks it `material`. Unscored after 3 days → STALE.
+3. **Score** — first the finance lexicon (`datalayer/lexicon.py`, `news.py::rule_score`, no LLM): a title
+   with a sign gets `impacts[]` on its followed symbols, or on the market for market-wide news, stamped
+   `model: "lexicon"`. Only what it cannot read goes to one LLM call, which gives `impacts[]` on the
+   market (`INDIA`), an NSE industry, or a followed symbol. Impact ≥ 6 marks an item `material`. Unscored after 3 days → STALE.
    The scorer's model is pinned in `llm_tasks.py` (`news.score`), not taken from the admin
    tier switch: every change restarts its accuracy count.
 4. **Aggregate** — only once the pinned scorer has called the company 5-day move against Nifty

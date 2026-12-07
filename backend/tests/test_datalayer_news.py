@@ -417,6 +417,7 @@ async def test_off_hours_llm_pass_runs_hourly_in_fuller_batches(monkeypatch):
             return 0
 
     monkeypatch.setattr(news, "triage", fake_triage)
+    monkeypatch.setattr(news, "rule_score", lambda db, names: _async(0))
     monkeypatch.setattr(news, "followed", followed)
     monkeypatch.setattr(news, "priority_symbols", lambda db: _none())
     monkeypatch.setattr(news, "_score_due", lambda db, priority, now: _none())
@@ -568,6 +569,7 @@ async def test_stall_alert_runs_in_session_only(monkeypatch):
     monkeypatch.setattr(news, "followed", followed)
     monkeypatch.setattr(news, "stall_alert", stall)
     monkeypatch.setattr(news, "triage", nothing)
+    monkeypatch.setattr(news, "rule_score", lambda db, names: _async(0))
     monkeypatch.setattr(news, "priority_symbols", lambda db: _async(set()))
     monkeypatch.setattr(news, "_score_due", nothing)
     monkeypatch.setattr(news, "_last_aggregate", float("inf"))

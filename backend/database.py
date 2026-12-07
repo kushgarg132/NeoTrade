@@ -14,12 +14,12 @@ def mongo_client(url: str, **kwargs) -> AsyncIOMotorClient:
     return AsyncIOMotorClient(url, tz_aware=True, tzinfo=timezone.utc, **kwargs)
 
 
-# On LOCAL_MONGODB_URL when set. 2026-10-27: Atlas M0 hit its 512 MB cap (daily_bars, news_history*).
+# On LOCAL_MONGODB_URL when set. 2026-10-27: Atlas M0 hit its 512 MB cap (daily_bars and the since-dropped news_history*).
 # 2026-10-30: M0 throttles to ~100 KB/s past its weekly transfer allowance, which made Today take 15 s;
 # the big or often-read rest followed. Nothing joins these with Atlas collections ($lookup/$merge),
 # which would not work across two servers.
 LOCAL_COLLECTIONS = frozenset({
-    "daily_bars", "news_history", "news_history_outcomes", "news_history_fetch",
+    "daily_bars",
     "news_items", "news_outcomes", "news_accuracy", "instruments", "strategy_backtests",
     "portfolio_snapshots", "stock_health",
 })
