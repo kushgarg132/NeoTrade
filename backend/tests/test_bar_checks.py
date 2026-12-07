@@ -51,6 +51,17 @@ def test_a_single_stale_bar_is_not_an_adjustment():
     assert found["kind"] == "bad_bar" and found["bar"] == "2025-03-18" and found["factor"] is None
 
 
+def test_a_real_split_the_store_already_adjusts_is_not_an_artifact():
+    """ADANIPOWER 1:5 split, ex 2025-09-22: the store is split-adjusted (141.88 -> 170.25),
+    NSE's raw closes are not (709.4 -> 170.25). The same-date ratio steps here too; NSE's own
+    -76% says the step is the split. The second rule scaled every older bar by 5."""
+    move = ("ADANIPOWER", "2025-09-22", 170.25 / 141.88 - 1,
+            [("2025-09-18", 126.27), ("2025-09-19", 141.88), ("2025-09-22", 170.25)])
+    nse = {"2025-09-18": {"ADANIPOWER": _nse(631.35)}, "2025-09-19": {"ADANIPOWER": _nse(709.4)},
+           "2025-09-22": {"ADANIPOWER": _nse(170.25, 709.4)}}
+    assert bar_checks.artifacts([move], nse)[0]["kind"] == "large_move"
+
+
 def test_a_session_missing_from_the_store_is_not_an_artifact():
     """SILVERCASE: the store has no bar for the Sunday budget session 2026-02-01, so its 02-02
     move spans two sessions; NSE's previous-close field is the 02-01 close."""

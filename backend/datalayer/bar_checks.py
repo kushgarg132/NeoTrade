@@ -77,7 +77,8 @@ def artifacts(moves: list[tuple], nse: dict[str, Optional[dict]]) -> list[dict]:
     before `day` and `day`); `nse` = date -> parsed file (None: no session).
 
     Each store close is divided by NSE's close on the same date (r2, r1, r0). The store
-    agrees with NSE over the move (r0 ~ r1): `large_move`, kept for review. The ratio steps
+    agrees with NSE over the move (r0 ~ r1), or NSE's raw close moved over JUMP as well (a
+    split the store already adjusts, ADANIPOWER 2025-09-22): `large_move`, kept for review. The ratio steps
     at `day` and holds before it (r1 ~ r2): a misdated adjustment, factor r0/r1. Neither:
     the store's previous bar alone is off (`bad_bar`, the stale 2025-03-18), not corrected.
     Same-date closes, not NSE's previous-close field: the store can miss a session (Sunday
@@ -88,9 +89,11 @@ def artifacts(moves: list[tuple], nse: dict[str, Optional[dict]]) -> list[dict]:
         if len(window) < 3 or not all(r and r["close"] for r in rows):
             continue
         r2, r1, r0 = (c / r["close"] for (_, c), r in zip(window, rows))
+        nret = rows[2]["close"] / rows[1]["close"] - 1
         doc = {"_id": f"{symbol}:{day}", "symbol": symbol, "before": day,
-               "store_ret": round(sret, 6), "nse_ret": round(rows[2]["close"] / rows[1]["close"] - 1, 6)}
-        if abs(r0 / r1 - 1) <= DISAGREE:
+               "store_ret": round(sret, 6), "nse_ret": round(nret, 6)}
+        # NSE's raw close moved over JUMP too: a split the store already adjusts, or a real move.
+        if abs(r0 / r1 - 1) <= DISAGREE or abs(nret) > JUMP:
             out.append({**doc, "kind": "large_move", "factor": None})
         elif abs(r1 / r2 - 1) <= DISAGREE:
             out.append({**doc, "kind": "misdated_adjustment", "factor": r0 / r1})
