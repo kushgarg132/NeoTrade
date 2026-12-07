@@ -47,7 +47,7 @@ test('per-share prices keep their paise (px); totals stay on inr', () => {
     ['../../pages/RoundTrip.jsx', /px\(entry\)[\s\S]*px\(exit\)[\s\S]*px\(f\.price\)/],
     ['../stock/Position.jsx', /^(?=[\s\S]*px\(pos\.avg\))(?=[\s\S]*px\(stop\))(?=[\s\S]*px\(l\.price\))(?=[\s\S]*px\(t\.target\))/],
     ['../../pages/AiTrade.jsx', /px\(c\.stop\)[\s\S]*px\(c\.target\)[\s\S]*px\(t\.entry_price\)[\s\S]*px\(t\.exit_price\)/],
-    ['../ai/Positions.jsx', /px\(p\.avg_price\)/],
+    ['../ai/HoldingRow.jsx', /px\(p\.avg_price\)/],
   ]) assert.match(f(file), re, file);
 });
 
@@ -73,7 +73,7 @@ test('Rebalance money is hide-amounts private', () => {
 test('AI money in ListRow sub lines is wrapped in private spans', () => {
   assert.match(f('../ai/Scoreboard.jsx'), /const amount = \(n\) => <span className="private">/);
   assert.doesNotMatch(f('../ai/Scoreboard.jsx'), /`\$\{st\.trades\} closed/);
-  assert.match(f('../ai/Positions.jsx'), /<span className="private">\{px\(p\.avg_price\)\}/);
+  assert.match(f('../ai/HoldingRow.jsx'), /<span className="private">\{px\(p\.avg_price\)\}/);
 });
 
 test('/auth/me clears the token only on a 401 and retries other failures once', () => {

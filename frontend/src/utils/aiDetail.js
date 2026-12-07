@@ -38,7 +38,7 @@ export const openTradeIds = (trades) => {
 /** symbol -> { id, strategy } of its open trade; a symbol with two or more open trades is absent. */
 export const openTrades = (trades) => {
   const by = {};
-  (trades || []).filter((t) => t.status === 'OPEN' && t.id != null).forEach((t) => { by[t.symbol] = t.symbol in by ? null : { id: t.id, strategy: t.strategy }; });
+  (trades || []).filter((t) => t.status === 'OPEN' && t.id != null).forEach((t) => { by[t.symbol] = t.symbol in by ? null : { id: t.id, strategy: t.strategy, ...(t.context && { context: t.context }) }; });
   return Object.fromEntries(Object.entries(by).filter(([, v]) => v));
 };
 

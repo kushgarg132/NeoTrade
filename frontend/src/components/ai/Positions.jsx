@@ -7,22 +7,22 @@ import ListRow from '../ui/ListRow';
 import { Link } from 'react-router-dom';
 import Badge from '../ui/Badge';
 import { inr, pct } from '../ui/format';
-import { stockPath } from '../../utils/stocks';
 import { aiTradePath } from '../../utils/routes';
 import api, { endpoints } from '../../utils/api';
-import { closedTrades, openTradeIds } from '../../utils/aiDetail';
+import { closedTrades, openTrades } from '../../utils/aiDetail';
+import HoldingRow from './HoldingRow';
 import { Segmented } from '../settings/Fields';
 import { useLoad } from '../ideas/useLoad';
 import { px } from '../ideas/levels';
 
 /** Open: what the AI holds now, each row opens its trade (else the stock). */
-const OpenPositions = ({ state }) => {
-  const [ids, setIds] = useState({});
+const OpenPositions = ({ state, plan }) => {
+  const [trades, setTrades] = useState({});
   const symbols = Object.keys(state.data || {}).sort().join(',');
   // Positions carry no trade id: map symbol -> open trade once. A failed fetch just leaves rows linking to the stock.
   useEffect(() => {
     let live = true;
-    api.get(endpoints.trades({ status: 'OPEN', venue: 'paper' })).then((r) => live && setIds(openTradeIds(r.data))).catch(() => {});
+    api.get(endpoints.trades({ status: 'OPEN', venue: 'paper' })).then((r) => live && setTrades(openTrades(r.data))).catch(() => {});
     return () => { live = false; };
   }, [symbols]);
   if (state.error) return <ErrorLine message="Couldn't load the AI's positions." onRetry={state.retry} />;
@@ -34,16 +34,8 @@ const OpenPositions = ({ state }) => {
   return (
     <Card title={<span className="inline-flex items-center gap-2">{rows.length} open <Badge kind="paper">Paper</Badge></span>} action={<span className={`private text-[15px] font-semibold tabular-nums ${total < 0 ? 'text-[var(--loss)]' : 'text-[var(--gain)]'}`}>{inr(total, { sign: true })}</span>}>
       {rows.map((p) => (
-        <ListRow
-          key={p.symbol}
-          to={ids[p.symbol] != null ? aiTradePath(ids[p.symbol]) : stockPath(p.symbol)}
-          title={p.symbol}
-          symbol={p.symbol}
-          dense
-          sub={<>{p.quantity} @ <span className="private">{px(p.avg_price)}</span></>}
-          right={`${inr(p.unrealized_pnl, { sign: true })} (${pct(p.unrealized_pnl / (p.quantity * p.avg_price || 1), { sign: true })})`}
-          rightTone={p.unrealized_pnl > 0 ? 'gain' : p.unrealized_pnl < 0 ? 'loss' : 'neutral'}
-        />
+        <HoldingRow key={p.symbol} position={p} trade={trades[p.symbol]}
+          planHolding={(plan?.holdings || []).find((h) => h.symbol === p.symbol)} nextRebalance={plan?.next_rebalance} />
       ))}
     </Card>
   );
@@ -79,12 +71,12 @@ const ClosedPositions = () => {
 };
 
 /** AI -> Positions: Open (held now) or Closed (finished trades with their P&L). */
-const Positions = ({ state }) => {
+const Positions = ({ state, plan }) => {
   const [view, setView] = useState('open');
   return (
     <div className="space-y-3">
       <Segmented label="Positions" options={[['open', 'Open'], ['closed', 'Closed']]} value={view} onChange={setView} />
-      {view === 'open' ? <OpenPositions state={state} /> : <ClosedPositions />}
+      {view === 'open' ? <OpenPositions state={state} plan={plan} /> : <ClosedPositions />}
     </div>
   );
 };
