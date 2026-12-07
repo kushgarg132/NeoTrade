@@ -1,7 +1,7 @@
 ---
 page: picks-and-signals
 covers: [backend/lab/**, backend/forward/**, backend/forecast/**, backend/factor/**, backend/scoring/**, backend/suggestions/**, backend/data/fundamentals/**, backend/routers/picks.py]
-verified_at: 68b18bf
+verified_at: 5565337
 ---
 # Picks and signals: Picks, factor portfolio, scoring, order helpers
 

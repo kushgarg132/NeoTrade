@@ -1,7 +1,7 @@
 ---
 page: trading-engine
 covers: [backend/engine/**, backend/strategies/indicators.py, backend/risk/**, backend/autopilot/**, backend/brokers/**, backend/data/**, backend/instruments/**, backend/routers/trading.py, backend/routers/broker.py]
-verified_at: a72d500
+verified_at: 5565337
 ---
 # Trading engine
 
