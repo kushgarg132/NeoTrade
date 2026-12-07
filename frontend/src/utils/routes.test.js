@@ -5,6 +5,7 @@ import { MAIN_TABS, tabActive } from '../components/layout/tabs.js';
 import { stockPath } from './stocks.js';
 import { readFileSync } from 'node:fs';
 import { PUBLIC_ROUTES } from './routes.js';
+import { aiTab } from './aiDetail.js';
 
 test('every redirect lands on a real route in one hop', () => {
   const real = new Set(ROUTES);
@@ -20,7 +21,7 @@ test('old paths map where the spec says', () => {
     '/portfolio': '/money', '/portfolio/holdings': '/money?tab=holdings', '/portfolio/tax': '/money?tab=tax',
     '/portfolio/import': '/money?tab=holdings', '/portfolio/news': '/market?tab=news',
     '/portfolio/watchlist': '/market?tab=watchlist', '/journal': '/money?tab=journal', '/picks': '/ideas',
-    '/ai/book': '/ai?tab=positions', '/ai/activity': '/ai?tab=activity', '/lab': '/settings/lab/strategies',
+    '/ai/book': '/ai?tab=positions', '/lab': '/settings/lab/strategies',
     '/lab/limits': '/settings/autopilot', '/lab/options': '/settings/lab/options', '/lab/runs': '/settings/lab/runs',
     '/lab/forward': '/settings/lab/forward', '/lab/handbook': '/settings/lab/handbook', '/lab/backlog': '/settings/lab/backlog',
     '/mine': '/money', '/system': '/settings/lab/handbook', '/research': '/',
@@ -101,4 +102,13 @@ test('App opens public routes without RequireAuth and the assistant to everyone'
   for (const p of PUBLIC_ROUTES) assert.ok(app.includes(`path="${p}" element={open(`), p);
   assert.match(app, /path="\/money" element=\{gated\(/);
   assert.ok(!app.includes('{user && <ChatWidget />}'));
+});
+
+test('/ai/activity is a real page; AI tab redirects land on a live tab', () => {
+  assert.ok(ROUTES.includes('/ai/activity'));
+  assert.ok(!MOVED.some(([f]) => f === '/ai/activity'));
+  for (const [, to] of MOVED) {
+    if (!to.startsWith('/ai?tab=')) continue;
+    assert.ok(['today', 'holdings', 'record'].includes(aiTab(to.slice('/ai?tab='.length))), to);
+  }
 });

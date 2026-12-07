@@ -48,6 +48,7 @@ const SUGGESTED = [
   ['/reports/weekly', () => ['Chart my week day by day', 'What should I change next week?']],
   ['/ai/strategy/:name', ({ name }) => [`Chart ${name}'s paper P&L`, `How far is ${name} from going live?`]],
   ['/ai/trade/:id', () => ['Why did the engine take this?', 'How did this trade end?']],
+  ['/ai/activity', () => ['Why was this refused?', 'What did the AI sell this week?']],
   ['/ai', () => ['Is the engine running?', 'Which proposal is strongest?', 'Chart paper P&L by strategy']],
   ['/settings', () => ['What are my limits?', 'Did any guardrail trip today?']],
   ['/profile', () => ['What do you remember about me?', 'Does my portfolio fit my risk appetite?']],

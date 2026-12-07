@@ -10,16 +10,25 @@ const Row = ({ left, right, warn }) => (
   </li>
 );
 
-/** AI > Activity: the daily rotation plan (GET /plan/today) as a collapsed card. Renders nothing without a plan. */
-const PlanCard = ({ data }) => {
+/** The plan body: a `<details>` fold, or (open) a plain headline over the body. */
+const Fold = ({ open, summary, children }) => open ? (
+  <div><p className="mb-2 text-[15px] font-semibold text-[var(--text)]">{summary}</p>{children}</div>
+) : (
+  <details>
+    <summary className="min-h-11 inline-flex items-center cursor-pointer text-[14px] font-semibold text-[var(--accent)]">{summary}</summary>
+    {children}
+  </details>
+);
+
+/** AI > Today: the daily rotation plan (GET /plan/today) as a collapsed card. Renders nothing without a plan. */
+const PlanCard = ({ data, open = false }) => {
   const plan = data?.plan;
   if (!plan) return null;
   return (
     <Card title={`AI plan · ${plan.date}`} action={<Badge kind="neutral">{plan.live ? 'Live' : 'Paper'} · week {plan.week}</Badge>}>
-      <details>
-        <summary className="min-h-11 inline-flex items-center cursor-pointer text-[14px] font-semibold text-[var(--accent)]">
-          {headline(plan)}
-        </summary>
+      <Fold open={open} summary={open && !(plan.sells?.length || plan.buys?.length) && !plan.risk_off
+        ? `Holding steady · next rebalance ${new Date(plan.next_rebalance).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })}`
+        : headline(plan)}>
         <div className="space-y-3 text-[15px] text-[var(--text)]">
           <p className="text-[13px] text-[var(--text-muted)]">
             Nifty {pct(plan.nifty_vs_200dma)} vs its 200-day average · {Math.round((plan.breadth || 0) * 100)}% of stocks above their 50-day.
@@ -46,7 +55,7 @@ const PlanCard = ({ data }) => {
           )}
           <p className="text-[13px] text-[var(--text-muted)]">Next rebalance {plan.next_rebalance}.</p>
         </div>
-      </details>
+      </Fold>
     </Card>
   );
 };
