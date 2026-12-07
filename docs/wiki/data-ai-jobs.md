@@ -194,7 +194,7 @@ All times IST. `in_session` = NSE trading day (`core/market_calendar.py::is_trad
 | `bars` | ingest | polled every 15 min; works only after 15:45 once per IST day (`bars:as_of`), or at once if never filled; full 2009 re-download every 7 days (`bars:full_at:2009-01-01`), otherwise last month | `bars.py::loop`, `::_due` | leader |
 | `fundamentals` | ingest | polled every 30 min; once per IST day (`fundamentals:as_of`), concurrency 4 | `bars.py::fundamentals_loop` | leader |
 | `corp_events` | ingest | 6h | `mine/events.py::loop` (outside this area) | leader |
-| Daily pass | API (any worker) | 16:00 Mon-Fri (`RUN_HOUR=16`; weekends skipped) | `scheduler.py::scheduler_loop` then `_run_locked` | `scheduler:daily_lock` 2h; skipped if `scheduler:last_pass` >= the day |
+| Daily pass | API (any worker) | 16:00 Mon-Fri (`RUN_HOUR=16`; weekends skipped); a pass that raises runs again every `RETRY_SECONDS` (15 min) up to `RETRIES` (3) more times, then the admins get one `action` alert | `scheduler.py::scheduler_loop` then `::_run_with_retry` then `_run_locked` | `scheduler:daily_lock` 2h; skipped if `scheduler:last_pass` >= the day |
 | Daily pass catch-up | API | first tick at/after 09:20 when `last_pass` < previous trading day | `autorun.py::_longterm_pass` then `_catch_up` then `scheduler._run_locked(pass_day=missed)` | same lock; background task |
 | Monthly re-tune | subprocess (`nice -n 15`) | once per calendar month, first daily pass with Lab on | `learning/retune.py::start_if_due` | Lab "the monthly re-tune"; `retune_runs` month doc |
 | Strategy builder | subprocess (`nice -n 15`) | Friday pass, once per ISO week | `builder/draft.py::start_if_due` | Lab "the weekly strategy builder"; unique `week`; `builder:lock` |

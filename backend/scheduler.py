@@ -447,6 +447,32 @@ async def _refresh_analyst_verdicts(redis) -> int:
     return count
 
 
+RETRIES = 3            # a failed pass runs again the same evening (2026-12-07: a Mongo DNS blip
+RETRY_SECONDS = 15 * 60  # killed it and nothing ran until next morning's catch-up)
+
+
+async def _run_with_retry(db, redis, sleep=asyncio.sleep) -> None:
+    """`_run_locked`, again after RETRY_SECONDS when it raises (it sets `last_pass` only on success,
+    so a retry runs the whole pass); the admins hear when every try failed."""
+    error = None
+    for attempt in range(RETRIES + 1):
+        try:
+            await _run_locked(db, redis)
+            return
+        except Exception as exc:
+            error = exc
+            # Never let one bad day kill the loop for every day after it.
+            logger.exception("daily pass failed (try %d of %d): %s", attempt + 1, RETRIES + 1, exc)
+            if attempt < RETRIES:
+                await sleep(RETRY_SECONDS)
+    try:
+        from backend.system.data_quality import _send_admins
+        await _send_admins(db, f"⚠️ NeoTrade daily pass failed {RETRIES + 1} times\n"
+                               f"Last error: {type(error).__name__}: {str(error)[:200]}. The 09:20 catch-up runs it next.")
+    except Exception as alert_exc:
+        logger.warning("daily pass failure alert not sent: %s", alert_exc)
+
+
 async def scheduler_loop(db, redis=None) -> None:
     while True:
         await asyncio.sleep(seconds_until_next_run(datetime.now(timezone.utc)))
@@ -454,11 +480,7 @@ async def scheduler_loop(db, redis=None) -> None:
             # No session (weekend or NSE holiday), so nothing to scan, review or report -- and a Sunday
             # last_pass hid a missed Friday from Monday's catch-up.
             continue
-        try:
-            await _run_locked(db, redis)
-        except Exception as exc:
-            # Never let one bad day kill the loop for every day after it.
-            logger.exception("daily pass failed: %s", exc)
+        await _run_with_retry(db, redis)
 
 
 def start(db, redis=None) -> asyncio.Task:

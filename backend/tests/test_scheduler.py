@@ -504,3 +504,26 @@ async def test_weekly_mirror_benchmarks_closed_trips_only(mongo, monkeypatch):
                             date(2026, 9, 1), date(2026, 9, 2), nifty)
     await scheduler._weekly_mirrors(mongo)
     assert f"Return on capital {want['your_return']:+.1%}" in sent[0]
+
+
+
+async def test_a_failed_daily_pass_is_retried_the_same_day_then_alerts(monkeypatch):
+    # Prod 2026-12-07: the 16:00 pass died on a Mongo DNS error during the disk-full
+    # incident and nothing ran again until the next morning's catch-up.
+    from unittest.mock import AsyncMock
+    from backend import scheduler as sched
+
+    calls = AsyncMock(side_effect=[RuntimeError("mongo:27017 name resolution"), {"ok": 1}])
+    monkeypatch.setattr(sched, "_run_locked", calls)
+    sleep = AsyncMock()
+    send = AsyncMock()
+    monkeypatch.setattr("backend.system.data_quality._send_admins", send)
+    await sched._run_with_retry(None, None, sleep=sleep)
+    assert calls.await_count == 2 and sleep.await_args.args == (sched.RETRY_SECONDS,)
+    send.assert_not_awaited()
+
+    calls = AsyncMock(side_effect=RuntimeError("down"))
+    monkeypatch.setattr(sched, "_run_locked", calls)
+    await sched._run_with_retry(None, None, sleep=AsyncMock())
+    assert calls.await_count == sched.RETRIES + 1
+    assert "daily pass failed" in send.await_args.args[1]
