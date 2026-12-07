@@ -60,7 +60,7 @@ async def test_a_pick_due_date_skips_the_holiday(monkeypatch):
     monkeypatch.setattr(study, "MIN_N", 1)
     db = AsyncMongoMockClient()["test_db"]
     for symbol, df in _frames(days=60, n=2).items():
-        df.index = pd.bdate_range(end="2026-10-16", periods=60)
+        df.index = pd.bdate_range(end="2026-10-16", periods=60, freq="C", holidays=list(cal.HOLIDAYS))
         await bars.write(db, symbol, df)
     await picks.run(db, datetime(2026, 10, 16, 12, tzinfo=timezone.utc))
     pick = await db[picks.PICKS].find_one({"_id": "2026-10-16:fake:S0"})

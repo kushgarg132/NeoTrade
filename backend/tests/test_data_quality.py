@@ -275,3 +275,14 @@ async def test_an_unreadable_disk_reading_is_not_a_failure(monkeypatch):
 
     monkeypatch.setattr(data_quality.shutil, "disk_usage", broken)
     assert data_quality._disk() == []
+
+
+async def test_closes_that_differ_from_nse_are_a_failure():
+    """Reliability audit 2026-12-07, 1.1: the stored bars are checked against NSE's bhavcopy."""
+    db = AsyncMongoMockClient()["test_db"]
+    redis = _Redis(**{"bars:nse_check": json.dumps(
+        {"day": "2026-10-07", "compared": 480, "mismatched": [["TRENT", 2860.7, 4297.4]]})})
+    report = await data_quality.check(db, redis, now=NOW)
+    assert "Bars differ from NSE: 1 of 480 close(s) on 2026-10-07 (TRENT 2860.7 vs 4297.4)" in report["failures"]
+    redis = _Redis(**{"bars:nse_check": json.dumps({"day": "2026-10-07", "compared": 480, "mismatched": []})})
+    assert not [f for f in (await data_quality.check(db, redis, now=NOW))["failures"] if f.startswith("Bars differ")]

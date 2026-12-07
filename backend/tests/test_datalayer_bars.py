@@ -5,6 +5,7 @@ import pytest
 from mongomock_motor import AsyncMongoMockClient
 
 from backend.data.providers.store import StoreFundamentals, StoreHistoryProvider
+from backend.core.market_calendar import HOLIDAYS
 from backend.datalayer import bars
 from backend.instruments.models import Instrument
 from backend.data.fundamentals.protocols import FundamentalSnapshot
@@ -29,8 +30,19 @@ def mongo():
     return AsyncMongoMockClient()["test_db"]
 
 
+@pytest.fixture(autouse=True)
+def _no_nse(monkeypatch):
+    """`bars.loop` checks its bars against NSE's bhavcopy: never over the network here."""
+    from backend.datalayer import bar_checks
+
+    async def none(day):
+        return None
+    monkeypatch.setattr(bar_checks, "fetch", none)
+
+
 def _frame(days: int, end: date = TODAY, start_close: float = 100.0) -> pd.DataFrame:
-    index = pd.bdate_range(end=end, periods=days)
+    # NSE sessions only: `bars.write` drops bars on exchange holidays.
+    index = pd.bdate_range(end=end, periods=days, freq="C", holidays=list(HOLIDAYS))
     close = [start_close + i for i in range(days)]
     return pd.DataFrame(
         {"open": close, "high": [c + 1 for c in close], "low": [c - 1 for c in close],

@@ -8,6 +8,8 @@ handbook's Jobs panel as `data_quality`; it is marked failed when any
   last session whose bars should be in (BARS_READY on the last weekday) --
   a delisted name (GMRINFRA, Sept 2026) or every stock a day late
   (2026-10-15, Upstox history ended at yesterday);
+- bars differing from NSE: the last bars pass's latest-session closes vs the
+  bhavcopy, over 1% apart (`datalayer/bar_checks.latest`, Redis `bars:nse_check`);
 - plus every `live` check below.
 
 Informational, not failures: unlisted universe symbols, and silent news feeds
@@ -212,6 +214,7 @@ async def check(db, redis=None, now: Optional[datetime] = None) -> dict:
     silent = [name for name, *_ in FEEDS if name not in heard]
 
     failures = ([f"Stale bars: {len(stale)} symbol(s) behind {session} ({_names(stale)})"] if stale else [])
+    failures += await _nse_mismatch(redis)
     failures += await live(db, redis, now)
     return {
         "bars_as_of": newest or "none",
@@ -220,6 +223,21 @@ async def check(db, redis=None, now: Optional[datetime] = None) -> dict:
         "silent_feeds": len(silent), **({"silent": _names(silent)} if silent else {}),
         "failures": failures,
     }
+
+
+async def _nse_mismatch(redis) -> list[str]:
+    """The last bars pass's latest-session closes vs NSE's bhavcopy (datalayer/bar_checks.latest)."""
+    from backend.datalayer.bar_checks import LATEST
+
+    raw = await redis.get(LATEST) if redis is not None else None
+    if not raw:
+        return []
+    found = json.loads(raw)
+    bad = found.get("mismatched") or []
+    if not bad:
+        return []
+    first = ", ".join(f"{s} {mine} vs {nse}" for s, mine, nse in bad[:3])
+    return [f"Bars differ from NSE: {len(bad)} of {found['compared']} close(s) on {found['day']} ({first})"]
 
 
 async def alerts(db, redis, now: Optional[datetime] = None) -> list[str]:
@@ -237,7 +255,7 @@ async def alerts(db, redis, now: Optional[datetime] = None) -> list[str]:
             nightly = json.loads(run["note"]).get("failures") or []
         except (ValueError, AttributeError):
             nightly = [f"Data-quality check failed: {run['note']}"]
-        out += [f for f in nightly if f.startswith("Stale bars") or f.startswith("Data-quality")]
+        out += [f for f in nightly if f.startswith(("Stale bars", "Bars differ", "Data-quality"))]
     return out
 
 

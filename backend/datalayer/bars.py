@@ -31,7 +31,7 @@ from typing import Iterable, Optional
 import pandas as pd
 import yfinance as yf
 
-from backend.core.market_calendar import last_trading_day
+from backend.core.market_calendar import HOLIDAYS, last_trading_day
 from backend.engine.session import IST
 
 logger = logging.getLogger(__name__)
@@ -149,11 +149,18 @@ async def _broker_download(db, redis, tickers: list[str], period: str) -> dict[s
     return frames
 
 
-async def write(db, symbol: str, df: pd.DataFrame) -> int:
+async def write(db, symbol: str, df: pd.DataFrame, fixes: Optional[list[dict]] = None) -> int:
     """Replaces the symbol's bars over the frame's date range. Delete then
     insert, not bulk upserts: two round trips per symbol, and pymongo's
     UpdateOne doesn't run on the mongomock fake (see instruments/master.py).
-    A reader landing between the two misses the symbol and falls back."""
+    A reader landing between the two misses the symbol and falls back.
+    `fixes` (`bar_checks.corrections`) re-apply known Yahoo artifacts; bars on an
+    NSE weekday holiday (Yahoo keeps some, 2026-01-15) are dropped."""
+    from backend.datalayer import bar_checks
+
+    if fixes:
+        df = bar_checks.apply(df, fixes)
+    df = df[[not (d.weekday() < 5 and d.date() in HOLIDAYS) for d in df.index]]
     docs = [
         {
             "symbol": symbol, "date": index.strftime("%Y-%m-%d"),
@@ -222,6 +229,23 @@ async def nifty_closes(db, since: date) -> list[tuple[date, float]]:
 
 # --- ingest loops ----------------------------------------------------------
 
+async def _check_against_nse(db, redis, today: date, session: date, full: bool) -> None:
+    """`bar_checks.check` over the last 40 days (all since 2024-07 on a full pass), then the
+    session's closes vs NSE into `bar_checks.LATEST` for data quality. Never fails the pass."""
+    import json
+    from backend.datalayer import bar_checks
+
+    try:
+        found = await bar_checks.check(db, bar_checks.FIRST_DAY if full else today - timedelta(days=40))
+        if found["corrected"]:
+            logger.warning("ingest bars: corrected from NSE: %s", found["corrected"])
+        result = await bar_checks.latest(db, session)
+        if result is not None:
+            await redis.set(bar_checks.LATEST, json.dumps(result))
+    except Exception as exc:
+        logger.warning("ingest bars: NSE check failed: %s", exc)
+
+
 def _due(as_of: Optional[str], now: datetime, full_at: Optional[str] = "") -> bool:
     if as_of is None:
         return True  # never filled: fill now, whatever the time
@@ -254,6 +278,8 @@ async def loop(db, redis, now: Optional[datetime] = None) -> None:
     # frame (about five years) over its recent part: `write` replaces from
     # the frame's first date on.
     session = last_trading_day(today)
+    from backend.datalayer import bar_checks
+    fixes = await bar_checks.corrections(db)
     written = stored = 0
     for broker_period, yahoo_period, all_tickers in batches:
         for i in range(0, len(all_tickers), CHUNK):
@@ -265,13 +291,14 @@ async def loop(db, redis, now: Optional[datetime] = None) -> None:
             for t in tickers:
                 frames = [df for df in (yahoo.get(t), broker.get(t)) if df is not None]
                 for df in frames:
-                    written += await write(db, t.removesuffix(".NS"), df)
+                    written += await write(db, t.removesuffix(".NS"), df, fixes.get(t.removesuffix(".NS")))
                 stored += bool(frames)
             if len(all_tickers) > CHUNK:
                 logger.info("ingest bars: %s %d/%d ticker(s), %d bar(s) so far",
                             yahoo_period, i + len(tickers), len(all_tickers), written)
     if not stored:
         raise RuntimeError(f"bars: no data for any of {len(wanted)} symbol(s)")  # retry next pass
+    await _check_against_nse(db, redis, today, session, full)
     await redis.set(BARS_AS_OF_KEY, today.isoformat())
     if full:
         await redis.set(BARS_FULL_KEY, today.isoformat())
