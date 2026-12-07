@@ -82,3 +82,16 @@ async def test_gate_backtest_records_an_engine_run():
     await gate_backtest._record_run(db, "s", RESULT, 1e6, NOW)
     [run] = await LabRunStore(db).list(kind="engine", name="s")
     assert run["metrics"]["trades"] == 0 and "summary" in run["metrics"] and run["fingerprint"] is None
+
+
+def test_every_image_built_from_backend_gets_the_commit_for_code_sha():
+    """Reliability audit 2026-12-07, 1.5: the jobs image (nightly learning) was built without
+    GIT_SHA, so every lab run stored code_sha 'unknown'."""
+    import pathlib
+
+    import yaml
+
+    compose = yaml.safe_load((pathlib.Path(__file__).parents[2] / "docker-compose.yml").read_text())
+    built = {name: s["build"] for name, s in compose["services"].items() if "build" in s}
+    assert set(built) >= {"backend", "jobs", "ingest"}
+    assert all(b.get("args", {}).get("GIT_SHA") == "${GIT_SHA:-}" for b in built.values()), built

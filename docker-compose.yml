@@ -68,6 +68,8 @@ services:
   ingest:
     build:
       context: ./backend
+      args:
+        GIT_SHA: ${GIT_SHA:-}  # lab runs stamp it as code_sha (backend/lab/runs.py::code_sha)
     container_name: neotrade-ingest
     restart: unless-stopped
     command: ["python", "-m", "backend.datalayer.worker"]
@@ -90,6 +92,8 @@ services:
   jobs:
     build:
       context: ./backend
+      args:
+        GIT_SHA: ${GIT_SHA:-}  # lab runs stamp it as code_sha (backend/lab/runs.py::code_sha)
     container_name: neotrade-jobs
     restart: unless-stopped
     command: ["python", "-m", "backend.jobs"]

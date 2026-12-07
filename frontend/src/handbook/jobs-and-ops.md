@@ -104,7 +104,8 @@ reports their ages.
   `docker compose up -d --build backend` (which also rebuilds `ingest`), with `GIT_SHA` set.
   Vercel builds the frontend from the same push.
 - **Direct:** end the HEAD commit subject with `[skip ci]`, push, then in the deploy clone:
-  `git pull --ff-only && GIT_SHA=$(git rev-parse HEAD) docker compose build backend && docker compose up -d backend`.
+  `git pull --ff-only && GIT_SHA=$(git rev-parse HEAD) docker compose build backend jobs ingest && docker compose up -d backend jobs ingest`.
+  Name all three: `jobs` and `ingest` are separate images, each built with `GIT_SHA` (lab runs stamp it as `code_sha`).
   Vercel still builds on the push (it ignores `[skip ci]`).
 - The deploy clone is separate from the working repo at `/home/ubuntu/projects/NeoTrade`.
 
