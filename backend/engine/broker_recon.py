@@ -11,11 +11,12 @@ Per user and broker role (`mine`, `ai`), after the 16:00 journal sync:
   AI account must equal its book exactly; the user's own account may hold
   more than its book (hand trades), never less.
 
-Kinds: `missing_in_ledger`, `missing_at_broker`, `quantity_differs`,
+Kinds: `missing_in_ledger`, `missing_in_journal`, `missing_at_broker`, `quantity_differs`,
 `price_differs`, `unknown_order` (an order on the AI account the app never
 placed; hand trades on the user's own account are normal and go to the
-journal only). `where` says which record disagrees: ledger, journal or
-holdings.
+journal only). `where` says which record disagrees: ledger, journal,
+holdings, or journal_holdings (the user's holdings vs the journal's open
+quantities).
 
 One doc per user/day/role in `broker_reconciliation` (`_id`
 "<uid>:<day>:<role>"), replaced on every run, so a re-run is idempotent. A
@@ -23,6 +24,7 @@ logged-out broker is stored as `not_checked`.
 """
 
 import logging
+import re
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from typing import Optional
@@ -74,8 +76,17 @@ def _compare(kind_where: str, symbol: str, broker: dict, app: dict, **ids) -> Op
     return None
 
 
+def journal_quantities(rows) -> dict[str, float]:
+    """Open quantity per symbol over every journal fill of one broker."""
+    qty: dict[str, float] = defaultdict(float)
+    for r in rows:
+        qty[r["symbol"]] += float(r["quantity"]) * (1 if r["side"] == "BUY" else -1)
+    return {s: q for s, q in qty.items() if abs(q) > QTY_EPSILON}
+
+
 def classify(role: str, trades: list, live_rows: list[dict], fills: list, journal: dict[str, dict],
-             broker_qty: dict[str, float], ledger_qty: dict[str, float]) -> list[dict]:
+             broker_qty: dict[str, float], ledger_qty: dict[str, float],
+             journal_qty: Optional[dict[str, float]] = None) -> list[dict]:
     """Pure. `trades` are today's BrokerTrades, `live_rows` the app's
     `live_orders` rows for this role, `fills` today's live ledger fills of the
     role's book, `journal` today's journal rows of this broker by trade id,
@@ -132,6 +143,18 @@ def classify(role: str, trades: list, live_rows: list[dict], fills: list, journa
         kind = "missing_at_broker" if abs(b) <= QTY_EPSILON else "missing_in_ledger" if abs(a) <= QTY_EPSILON \
             else "quantity_differs"
         out.append(_mm(kind, "holdings", symbol, broker_qty=b, app_qty=a))
+
+    # Holdings + positions vs the journal's open quantities (the user's own account): every
+    # broker fill must be in the journal, or P&L, tax lots and the value curve are wrong
+    # (2026-12-04: 7 of 29 disagreed while this check did not exist).
+    if journal_qty is not None:
+        for symbol in sorted(set(journal_qty) | set(broker_qty)):
+            b, j = broker_qty.get(symbol, 0.0), journal_qty.get(symbol, 0.0)
+            if abs(b - j) <= QTY_EPSILON:
+                continue
+            kind = "missing_at_broker" if abs(b) <= QTY_EPSILON else "missing_in_journal" if abs(j) <= QTY_EPSILON \
+                else "quantity_differs"
+            out.append(_mm(kind, "journal_holdings", symbol, broker_qty=b, journal_qty=j))
     return out
 
 
@@ -149,7 +172,7 @@ async def _broker_quantities(adapter) -> dict[str, float]:
         if h.kind != "MF":
             qty[h.symbol] += h.quantity
     for p in (await adapter.get_positions()).values():  # MIS and CNC of a symbol are two rows
-        qty[p.symbol] += p.quantity
+        qty[re.sub(r"-(EQ|BE)$", "", p.symbol)] += p.quantity
     return {s: q for s, q in qty.items() if abs(q) > QTY_EPSILON}
 
 
@@ -168,7 +191,11 @@ async def check_role(db, user_id: str, role: str, broker: str, adapter, day: dat
         journal[row["trade_id"]] = row
     trades = [t for t in await adapter.get_trades() if start <= aware(t.traded_at) < end]
     ledger_qty = {s: p.quantity for s, p in (await ledger.get_open_positions(venue="live")).items()}
-    mismatches = classify(role, trades, live_rows, fills, journal, await _broker_quantities(adapter), ledger_qty)
+    journal_qty = journal_quantities(await db["journal_trades"].find(
+        {"user_id": user_id, "broker": broker}, {"symbol": 1, "side": 1, "quantity": 1}).to_list(length=None)) \
+        if role == "mine" else None
+    mismatches = classify(role, trades, live_rows, fills, journal, await _broker_quantities(adapter), ledger_qty,
+                          journal_qty)
     return {"mismatches": mismatches,
             "counts": {"broker_trades": len(trades), "ledger_fills": len(fills), "journal_trades": len(journal),
                        "open_symbols": len(ledger_qty)}}

@@ -24,7 +24,7 @@ One bar-by-bar loop (`engine/runner.py::run`) serves backtest, paper and live: o
 | `backend/engine/sweeps.py` | 60 s loop: stuck rows + late live fills | `sweeps.py::_loop`, `::start` |
 | `backend/engine/stuck.py` | Settle approve-live proposals a crash left SENDING | `stuck.py::sweep_stuck`, `::STALE` |
 | `backend/engine/reconcile.py` | Book live orders that filled after first checks | `reconcile.py::reconcile` |
-| `backend/engine/broker_recon.py` | Daily broker-to-ledger reconciliation, read-only (16:00 pass) | `broker_recon.py::classify`, `::check_role`, `::reconcile_user`, `::run_all`, `::latest`, `::summary`, `::book_for` |
+| `backend/engine/broker_recon.py` | Daily broker-to-ledger reconciliation, read-only (16:00 pass); for role `mine` also broker holdings + positions vs the journal's open quantity per symbol (`::journal_quantities`, `where: journal_holdings`, kinds `missing_in_journal` / `missing_at_broker` / `quantity_differs`); position symbols lose `-EQ`/`-BE` | `broker_recon.py::classify`, `::journal_quantities`, `::check_role`, `::reconcile_user`, `::run_all`, `::latest`, `::summary`, `::book_for` |
 | `backend/engine/execution/simulated.py` | Paper/backtest fills (MARKET only) | `simulated.py::SimulatedExecutionClient` (`on_bar`, `mark`, `fill_now`) |
 | `backend/engine/execution/routing.py` | Per-strategy live/paper dispatch | `routing.py::RoutingExecutionClient._client_for` |
 | `backend/engine/execution/broker.py` | Idempotent real-broker client + status poll | `broker.py::BrokerExecutionClient.submit`, `::poll_once` |

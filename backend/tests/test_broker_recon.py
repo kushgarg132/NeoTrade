@@ -105,6 +105,24 @@ def test_the_users_own_account_may_hold_and_trade_more_than_the_app_placed():
     assert _kinds(short) == [("quantity_differs", "holdings", "ITC")]
 
 
+def test_the_users_holdings_must_match_the_journals_open_quantities():
+    # Prod 2026-12-04: recon said ok while 7 of 29 holdings disagreed with the journal
+    # (ITC-EQ symbols, fills lost on a logged-out day).
+    got = broker_recon.classify("mine", [], [], [], {}, broker_qty={"BIOCON": 26, "ITC": 17, "WIPRO": 54},
+                                ledger_qty={}, journal_qty={"ITC": 17, "WIPRO": 48, "JINDALSAW": 52})
+    assert _kinds(got) == [("missing_at_broker", "journal_holdings", "JINDALSAW"),
+                           ("missing_in_journal", "journal_holdings", "BIOCON"),
+                           ("quantity_differs", "journal_holdings", "WIPRO")]
+    wipro = next(m for m in got if m["symbol"] == "WIPRO")
+    assert (wipro["broker_qty"], wipro["journal_qty"]) == (54, 48)
+
+
+def test_journal_quantities_net_buys_and_sells_and_drop_closed_symbols():
+    rows = [{"symbol": "ITC", "side": "BUY", "quantity": 17}, {"symbol": "JINDALSAW", "side": "BUY", "quantity": 52},
+            {"symbol": "JINDALSAW", "side": "SELL", "quantity": 52}]
+    assert broker_recon.journal_quantities(rows) == {"ITC": 17}
+
+
 @pytest.fixture
 def db():
     return AsyncMongoMockClient()["test_db"]
