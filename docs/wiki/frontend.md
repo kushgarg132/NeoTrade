@@ -1,7 +1,7 @@
 ---
 page: frontend
 covers: [frontend/src/**, frontend/package.json, frontend/vite.config.*, frontend/index.html]
-verified_at: 6ba2c47
+verified_at: a72d500
 ---
 # Frontend (React 19 + Vite SPA)
 
