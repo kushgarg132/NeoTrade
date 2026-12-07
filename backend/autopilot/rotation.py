@@ -26,7 +26,7 @@ from typing import Optional
 
 import pandas as pd
 
-from backend.autopilot import service
+from backend.autopilot import fence, service
 from backend.core.models import Side
 from backend.engine.persistence import trade_net
 from backend.engine.session import IST
@@ -184,13 +184,19 @@ async def rebalance(db, redis, user_id: str, now: datetime, load=None, buy: bool
     news = await news_flags(db, redis, set(buys), now.astimezone(IST).date())
     marks = await mark_prices(db, set(buys) | set(held), max_age_seconds=ORDER_MAX_AGE_SECONDS)
     value = min(await book_value(db, user_id, float(prefs["max_exposure"]), marks), float(prefs["max_exposure"]))
+    # The fence's own count of what is deployed (every autopilot position at mark, gains included): a full
+    # slot that cannot fit would be refused again on every pass (2026-12-07: DLF 25x a day). Buy what fits.
+    mode = "live" if prefs.get("autopilot_live") else "paper"
+    room = float(prefs["max_exposure"]) - (await service._state(db, user_id, prefs, mode, now, redis)).deployed
     for s in sorted(buys, key=lambda x: -weights[x]):
         price = marks.get(s)
         if s in news or not price:
             continue
-        quantity = int(min(weights[s] * value, float(prefs["per_trade_cap"])) // price)
-        if quantity < 1:
+        quantity = int(min(weights[s] * value, float(prefs["per_trade_cap"]), room) // price)
+        # A sliver of room buys a lot the fence refuses as too small for its charges: skip it, quietly.
+        if quantity < 1 or fence.round_trip_cost(price, quantity, "CNC") > fence.MAX_COST_SHARE * quantity * price:
             continue
+        room -= quantity * price
         results.append(await service.submit(db, redis, user_id, service.AutopilotOrder(
             symbol=s, side=Side.BUY, quantity=quantity, product="CNC", source=SOURCE, strategy=STRATEGY,
             reason=f"Weekly rotation {doc['week']}: rank {_rank(doc, s)} of the Nifty 200 by relative strength.",

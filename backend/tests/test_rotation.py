@@ -212,3 +212,30 @@ async def test_plan_snapshots_book_value_and_benchmarks(world):
     await _prefs(db)
     p = await rotation.plan(db, FakeRedis(), "alice", MONDAY, load=lambda: frame["closes"], bench=BENCH)
     assert p["book_value"] == 200_000 and p["nifty"] == 26_000.0 and p["mom30"] == 50.0
+
+
+async def test_buys_fit_the_room_left_under_the_cap_and_never_retry_into_a_refusal(world):
+    """Another autopilot position (or gains on held ones) can leave less room than a full slot: the buy
+    shrinks to what fits instead of being refused by the fence every pass (2026-12-07: DLF refused 25x a day)."""
+    db, frame = world
+    await _prefs(db)
+    await db["paper_trades"].insert_one({
+        "id": "av1", "user_id": "alice", "symbol": "ZZTEST", "side": "BUY", "status": "OPEN", "quantity": 1,
+        "entry_price": 190_000.0, "strategy": "analyst_verdict", "via": "autopilot:analyst_verdict", "venue": "paper"})
+    load = lambda: frame["closes"]
+    results = await rotation.rebalance(db, FakeRedis(), "alice", MONDAY, load=load)
+    assert results and all(r["status"] == "FILLED" for r in results)
+    spent = sum(t["quantity"] * t["entry_price"] for s, t in (await _open(db)).items() if s != "ZZTEST")
+    assert spent <= 10_000
+    assert await rotation.rebalance(db, FakeRedis(), "alice", MONDAY, load=load) == []
+    assert await db["autopilot_log"].count_documents({"status": "REFUSED"}) == 0
+
+
+async def test_a_lot_too_small_for_its_charges_is_skipped_not_refused(world, monkeypatch):
+    """The fence refuses a lot whose round-trip charges are over 1% of it; rotation must not keep sending one."""
+    db, frame = world
+    await _prefs(db)
+    monkeypatch.setattr(rotation.fence, "round_trip_cost", lambda price, quantity, product: price * quantity)
+    results = await rotation.rebalance(db, FakeRedis(), "alice", MONDAY, load=lambda: frame["closes"])
+    assert results == []
+    assert await db["autopilot_log"].count_documents({"status": "REFUSED"}) == 0
