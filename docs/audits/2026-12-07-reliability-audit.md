@@ -167,15 +167,49 @@ Holdings verdict stamps show SELL/HOLD/ADD with no track record shown. **UNPROVE
 | Daily pass | WRONG | failed today, missed 11-27 |
 | UI freshness | UNPROVEN | 6 pages without labels |
 
-## Phase 2: AI audit (started)
+## Phase 2: AI audit
 
-Calls in the 26 days to 2026-12-07 (`gemini_usage`, 189 rows; 161 are gateway calls whose
-dollar cost is not metered): about 145 calls a day, 85% of them the news pipeline
-(`news.triage` 64/day, `news.filing` 35, `news.score` 28, `news.brief` 5), then the stock note
-(`research.report` 7), chat (1.5) and summaries (3). Metered spend: $1.19. The one measured
-LLM output with a money link, news direction, shows no forward edge (1.3). Deterministic
-baselines (lexicon + event rules for news, templates for summaries) and the per-site
-comparison follow.
+Volumes are from `gemini_usage` over the 27 days 2026-11-08 to 2026-12-07. Most calls go through the OmniRoute gateway, which does not price them, so "$" is the metered part only.
+
+### Where AI sits relative to money
+
+AI cannot size or place an order. The code shows this:
+- `scoring/composite.py::AI_SIZING_WEIGHT = 0.0`.
+- `routers/portfolio.py::rebalance_ai` says "Nothing is placed".
+- The rotation's veto on bad news sentiment reads `sentiment:*` keys. There are 0 of them, because `news_direction_trusted` is False, so the veto never fires. Only the results-due veto, which uses the calendar and no AI, is active.
+- The single AI idea source, `AnalystVerdictStrategy`, made its last suggestion on 2026-10-19 (82 in total, 11 scored forward). Yet `scheduler.py::_refresh_analyst_verdicts` still calls the LLM daily.
+
+### Call sites
+
+| Site (task) | Purpose | Calls/day | Avg tokens in / out (+thinking) | $ metered | On failure | Deterministic replacement | Measured | Verdict |
+|---|---|---|---|---|---|---|---|---|
+| `datalayer/news.py` (`news.triage`) | keep or drop a headline; scope, themes, region | 62.4 | 2,442 / 2,535 (+1,479) | 0.25 | Each batch is retried up to 3 times, then FAILED. An item too old to score goes STALE: 8,997 of 37,601 items (24%) in 30 days | Keep the item if the feed mapped a symbol or the title has a market keyword. Scope comes from the feed hint or the symbols | Agreement only (there is no label): the rule keeps 77%, the LLM 64%. The rule recovers 83% of what the LLM keeps, at 69% precision. On the 24k items that carry a hint, the hint's scope matches the LLM's 65% of the time | **Replace** (no measurable lift; 43% of all calls) |
+| `datalayer/news.py` (`news.score`) | direction, impact, target | 26.9 | 4,226 / 2,032 (+720) | 0.26 | same as triage | Finance lexicon + event phrases (`docs/audits/lexicon.py`, written before the test) | Same 3,164 COMPANY items. Forward hit 1d: LLM 50.2%, lexicon 49.7%. 5d: 44.6% vs 45.0%. Explaining the move before publication: 61.2% vs 60.5%. The two agree on 92% of signs. Impact vs size of the move: rho -0.01 to +0.04, so impact carries no information | **Replace** direction with the lexicon (no lift; the LLM covers 100% of items, the lexicon 77%). **Drop** impact |
+| `datalayer/filings.py` (`news.filing`) | event type, direction and impact of an NSE filing | 33.6 | 773 / 131 | 0.01 | Gives up after outages: 367 of 1,273 failed in 30 days, all during the provider outages of 11-09 to 11-13 and 11-27 | Rules on the title category (results, deal, order, capital, management, legal, regulatory) | 1,364 measured filings. Ranking move size: LLM impact rho +0.107, rule +0.084. LLM impact 4+ flags 163 filings with a median move of 0.87%, against 0.56% for the rest. The rule's "results" flags 25 filings at 2.04%. Direction: LLM 54.0% (n 411), lexicon 52.8% (n 199), neither significant | **Keep** (a small measured lift in ranking magnitude, at about 900 tokens a call). Direction carries no edge |
+| `datalayer/market.py` (`news.brief`) | pre- and post-market brief text | 4.8 | 2,782 / 1,449 | 0.03 | no brief | Template from regime, index moves, top movers, calendar, top scored stories | nothing to score it against | **Template** |
+| `ai/analyst.py` (`research.report`) | stock note, on demand | 6.7 | 2,184 / 1,607 | 0.03 | grounding check `checked`; on failure no note | Facts layer as a table | nothing to score it against | **Keep, labelled experimental** (explains, decides nothing) |
+| `ai/analyst.py` (`research.analyst_score`) | daily verdict per F&O underlying | 0.7 | 554 / 463 | 0.00 | cache miss, so no idea | none needed | the strategy that reads it has been silent since 10-19 | **Drop** (Phase 4) |
+| `chat/agent.py` (`chat.answer`, `chat.followups`) | chat over the facts layer | 1.5 | 14,319 / 930 | 0.41 | error message | none: free-form questions | nothing to score it against | **Keep** (the largest metered cost, on demand) |
+| `summaries/core.py` (`summary.holding/day/activity/weekly`) | summary cards | 3.0 | 684-3,096 / 656-1,190 | 0.01 | None (the card is hidden) | Templates over the same figures | nothing to score it against | **Template** |
+| `portfolio/review.py` (`portfolio.review`) | per-holding notes and a sell/trim/add plan; the verdicts themselves come from `portfolio/rules.py` | 0.6 | 11,389 / 5,636 | 0.00 (Opus via the gateway) | retried once, then no write-up | the rule verdicts already exist | plan calls: 0 of 18 scored (1.4) | **Keep the notes; label the plan experimental** until it is scored |
+| `portfolio/ai_rebalance.py` (`portfolio.rebalance`) | AI targets next to the formula plan | ~0 | | | | the formula plan | unused | **Drop** (Phase 4) |
+| `research/index_move.py` (`research.index_move`) | why the index moved | 0.1 | 12,173 / 10,533 | 0.14 | none | contributions by index weight times return, plus the day's top stories | nothing to score it against | **Template** |
+| `instruments/resolve.py`, `research/search.py` (`research.resolve`, `research.peers`) | resolve a symbol, find peers | rare | | | | fuzzy match on `instruments`; peers by NSE industry | | **Replace** |
+| `learning/*`, `builder/draft.py` (`learning.*`) | lab hypotheses, reports, draft strategies | 0.3 | | 0.05 | | | Lab is off | Phase 4 |
+
+### Reading
+
+- 85% of the volume is the news pipeline, and it shows no forecasting edge.
+- The direction from the lexicon matches the LLM's on every horizon, on the same items.
+- Replacing triage and score with rules would remove about 89 of the roughly 145 daily calls. The only loss is the remaining 23% of items to which the lexicon gives no sign. That doesn't matter while direction stays gated.
+- The one place with a measured lift is ranking a filing's impact: +0.107 vs +0.084, a small and noisy gain. Keep that call.
+- Chat, the stock note and the review notes explain things to people and decide nothing. Keep them as long as they are labelled experimental.
+
+### Limits of this measurement
+
+- The lexicon (`docs/audits/lexicon.py`) is about 150 words and 12 event phrases, not the full Loughran-McDonald list. A fuller list could only help the baseline.
+- Triage has no ground truth, so only agreement was measured.
+- Every number above is from 52 to 54 trading days, one market regime.
 
 ## Phase 3: fixes
 
