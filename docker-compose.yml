@@ -3,13 +3,10 @@ name: neotrade
 # backend/** or this file trigger .github/workflows/deploy-backend.yml on the
 # VM's self-hosted runner.
 #
-# Mongo and Redis are managed cloud services (Atlas + Upstash, same ones the
-# Render deployment used). See MONGODB_URL/REDIS_URL in .env. Exception: the
-# big or often-read collections (daily_bars, news_*, instruments,
-# strategy_backtests, portfolio_snapshots, stock_health) live in the `mongo`
-# service below (backend/database.py::LOCAL_COLLECTIONS): Atlas M0 caps at
-# 512 MB and throttles to ~100 KB/s past its weekly transfer allowance.
-# No host port: only these containers reach it.
+# Mongo now runs in the shared VM stack (`shared-mongo:27017` on the external
+# `shared-db` network). Redis remains managed on Upstash (REDIS_URL).
+# `LOCAL_MONGODB_URL` is optional and unset in production so every collection
+# lives together in one database (`stock_investor_db`) on `shared-mongo`.
 
 services:
   backend:
@@ -25,10 +22,9 @@ services:
     depends_on:
       - ingest
       - jobs
-      - mongo
     environment: &backend-env
       MONGODB_URL: ${MONGODB_URL}
-      LOCAL_MONGODB_URL: ${LOCAL_MONGODB_URL:-mongodb://mongo:27017}
+      LOCAL_MONGODB_URL: ${LOCAL_MONGODB_URL:-}
       DATABASE_NAME: ${DATABASE_NAME:-stock_investor_db}
       REDIS_URL: ${REDIS_URL}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
@@ -57,6 +53,7 @@ services:
     networks:
       - default
       - ai-gateway
+      - shared-db
     logging:
       driver: json-file
       options:
@@ -73,12 +70,11 @@ services:
     container_name: neotrade-ingest
     restart: unless-stopped
     command: ["python", "-m", "backend.datalayer.worker"]
-    depends_on:
-      - mongo
     environment: *backend-env
     networks:
       - default
       - ai-gateway
+      - shared-db
     logging:
       driver: json-file
       options:
@@ -97,46 +93,20 @@ services:
     container_name: neotrade-jobs
     restart: unless-stopped
     command: ["python", "-m", "backend.jobs"]
-    depends_on:
-      - mongo
     environment: *backend-env
     networks:
       - default
       - ai-gateway
+      - shared-db
     logging:
       driver: json-file
       options:
         max-size: "10m"
         max-file: "3"
-
-  # LOCAL_COLLECTIONS (see the header). Not backed up: bars refetch from Yahoo
-  # (`bars` full pass), news_history from backfill_news (its LLM scores would cost quota again);
-  # the rest moved from Atlas 2026-10-30 (dumps in ~/backups/neotrade-atlas-move-20261030/).
-  mongo:
-    image: mongo:8.0
-    container_name: neotrade-mongo
-    restart: unless-stopped
-    command: ["--wiredTigerCacheSizeGB", "1"]
-    healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
-      interval: 30s
-      timeout: 8s
-      retries: 3
-      start_period: 20s
-    volumes:
-      - mongo-data:/data/db
-    networks:
-      - default
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
-
-volumes:
-  mongo-data:
 
 networks:
   default:
   ai-gateway:
+    external: true
+  shared-db:
     external: true
