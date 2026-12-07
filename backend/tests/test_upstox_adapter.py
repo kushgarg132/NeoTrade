@@ -642,3 +642,20 @@ async def test_the_instrument_dump_is_shared_between_adapters_for_a_day(monkeypa
     day["now"] = date(2026, 11, 5)  # the dump is refreshed daily
     await _adapter()._load_scrip("NSE")
     assert len(gets) == 2
+
+
+async def test_get_trades_strips_series_suffix(monkeypatch):
+    # Prod 2026-11/12: the day's trade book named equities "ITC-EQ" while holdings and
+    # the history import said "ITC", so JINDALSAW bought as JINDALSAW never closed.
+    UpstoxWire(monkeypatch).on("GET", "/v2/order/trades/get-trades-for-day", {"data": [
+        {"exchange": "NSE", "trading_symbol": "ITC-EQ", "transaction_type": "BUY", "quantity": 17, "order_id": "o1",
+         "trade_id": "t1", "average_price": 286.4, "exchange_timestamp": "2026-11-12 11:00:00"},
+        {"exchange": "NSE", "tradingsymbol": "IDEA-BE", "transaction_type": "BUY", "quantity": 1, "order_id": "o2",
+         "trade_id": "t2", "average_price": 8.0, "exchange_timestamp": "2026-11-12 11:00:00"},
+        {"exchange": "NFO", "trading_symbol": "NIFTY 24000 CE 30 DEC 26", "transaction_type": "BUY", "quantity": 75,
+         "order_id": "o3", "trade_id": "t3", "average_price": 10.0, "exchange_timestamp": "2026-11-12 11:00:00"},
+    ]})
+
+    trades = await (await _connected()).get_trades()
+
+    assert [t.symbol for t in trades] == ["ITC", "IDEA", "NIFTY 24000 CE 30 DEC 26"]

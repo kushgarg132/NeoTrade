@@ -81,6 +81,7 @@ the key Upstox's REST API actually accepts).
 """
 
 import asyncio
+import re
 import gzip
 import json
 import logging
@@ -569,13 +570,18 @@ class UpstoxAdapter:
         return [
             BrokerTrade(
                 trade_id=str(row["trade_id"]), order_id=str(row.get("order_id") or ""),
-                symbol=row.get("tradingsymbol") or row["trading_symbol"],
+                symbol=_plain(row.get("tradingsymbol") or row["trading_symbol"]),
                 exchange=row.get("exchange") or "NSE", side=Side(row["transaction_type"]),
                 quantity=float(row["quantity"]), price=float(row["average_price"]),
                 traded_at=parse_ist(row.get("exchange_timestamp") or row["order_timestamp"]),
             )
             for row in (await self._call("OrderApi", "get_trade_history", _API_VERSION))["data"] or []
         ]
+
+
+def _plain(symbol: str) -> str:
+    """"ITC-EQ" / "IDEA-BE" -> the bare NSE symbol holdings and the history import use."""
+    return re.sub(r"-(EQ|BE)$", "", symbol)
 
 
 _HISTORY_DATE_FORMATS = ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y", "%d-%b-%Y")
