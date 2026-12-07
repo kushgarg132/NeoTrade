@@ -114,7 +114,6 @@ const AiTrade = () => {
             <Stat label="Held" value={s.held} />
             {!s.open && <Stat label="Gross" value={inr(s.gross, { sign: true })} />}
             <Stat label="Costs" value={inr(s.costs)} />
-            {t.exit_reason && <Stat label="Exit reason" value={t.exit_reason} />}
           </div>
         </Card>
 

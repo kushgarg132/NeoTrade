@@ -59,6 +59,11 @@ export const formatNoteDate = (date = new Date()) =>
     .toUpperCase();
 
 /** Every clock time in the app: 12-hour IST, "3:20 PM". */
+/** "14 Dec": an ISO date or timestamp, in IST. */
+export const dayMonth = (value) =>
+  new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00+05:30` : value)
+    .toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
+
 export const formatClock = (value) => {
   if (!value) return '—';
   return new Intl.DateTimeFormat('en-US', {

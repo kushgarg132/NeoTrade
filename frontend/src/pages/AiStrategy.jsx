@@ -72,9 +72,10 @@ const AiStrategy = () => {
             ) : <Empty title="No trades yet" body="This strategy's net, open positions and result against NIFTY appear after its first paper trade." />}
           </Card>
         ) : (
-          <Hero label="Net · paper" value={row.net} format={(v) => inr(v, { sign: true })}>
-            <div className="grid grid-cols-3 gap-3 mt-3">
-              <Stat label="Open" value={row.open ? `${row.open} (${inr(row.unrealized, { sign: true })})` : '0'} />
+          <Hero label="Total · paper" value={row.total ?? row.net} format={(v) => inr(v, { sign: true })}>
+            <div className="grid grid-cols-2 gap-3 mt-3 sm:grid-cols-4">
+              <Stat label="Closed" value={<span className={`private ${toneText(tone(row.net))}`}>{inr(row.net, { sign: true })}</span>} />
+              <Stat label="Open" value={row.open ? <span className="private">{row.open} ({inr(row.unrealized, { sign: true })})</span> : '0'} />
               <Stat label="vs NIFTY" value={row.vs_nifty != null ? <span className={toneText(tone(row.vs_nifty))}>{inr(row.vs_nifty, { sign: true })}</span> : '–'} />
               <Stat label="Win rate" value={row.win_rate != null ? pct(row.win_rate, { dp: 0 }) : '–'} />
             </div>

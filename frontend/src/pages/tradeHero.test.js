@@ -21,6 +21,7 @@ test('AiTrade puts closed net on the Hero', () => {
   assert.match(ai, /import Hero from/);
   assert.match(ai, /'Net after charges'/);
   assert.doesNotMatch(ai, /<Stat label="Net"/);
-  for (const k of ['label="Gross"', 'label="Costs"', 'label="Exit reason"']) assert.ok(ai.includes(k), k);
+  for (const k of ['label="Gross"', 'label="Costs"']) assert.ok(ai.includes(k), k);
+  assert.ok(!ai.includes('label="Exit reason"'), 'the exit reason shows once, on the Hero');
   assert.doesNotMatch(ai, /privateValue=\{false\}/);
 });

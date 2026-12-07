@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatClock, marketPhase } from './formatters.js';
+import { dayMonth, formatClock, marketPhase } from './formatters.js';
 
 // NSE in IST: pre-open 09:00-09:15, open 09:15-15:30, weekdays except NSE holidays; everything else is closed.
 test('market phase follows the NSE session, not just the clock before the open', () => {
@@ -38,4 +38,9 @@ test('formatSigned rounds before choosing the sign', async () => {
   assert.equal(formatSigned(0.004), '₹0.00');
   assert.equal(formatSigned(-12.5), '−₹12.50');
   assert.equal(formatSigned(3), '+₹3.00');
+});
+
+test('dayMonth: an ISO date or timestamp as "14 Dec" in IST', () => {
+  assert.equal(dayMonth('2026-12-14'), '14 Dec');
+  assert.equal(dayMonth('2026-12-07T19:00:00Z'), '8 Dec');
 });

@@ -67,7 +67,7 @@ const Ai = () => {
 
   const ap = today.data?.autopilot;
   const on = ap?.enabled && !stopped;
-  const { value, day, dayPct } = aiBook({ autopilot: ap, pnl: pnl.data, card: card.data });
+  const { value, day, dayPct, total, totalPct } = aiBook({ autopilot: ap, pnl: pnl.data, card: card.data });
   const kill = today.data?.kill_switch;
   const open = Object.values(positions.data || {}).filter((p) => p.quantity).length;
   // When the book was last read: "as of 14:02" in session, "Market closed · last close" after; a failed re-read says so.
@@ -80,7 +80,10 @@ const Ai = () => {
         {!today.loaded || !pnl.loaded ? <Card><Skeleton rows={2} /></Card> : (
           <Hero label="AI book" value={value}
             action={fresh && <span className={`text-[12px] tabular-nums ${fresh.stale ? 'text-[var(--warn)]' : 'text-[var(--text-muted)]'}`}>{fresh.text}</span>}
-            change={<DeltaChip value={day} pct={typeof dayPct === 'number' ? dayPct * 100 : undefined} suffix="today" />}>
+            change={<span className="flex flex-wrap gap-2">
+              <DeltaChip value={day} pct={typeof dayPct === 'number' ? dayPct * 100 : undefined} suffix="today" />
+              <DeltaChip value={total} pct={typeof totalPct === 'number' ? totalPct * 100 : undefined} suffix="total" />
+            </span>}>
             {kill?.tripped && (
               <p role="alert" className="mt-3 rounded-[12px] px-3 py-2 text-[14px] font-medium text-[var(--loss)]"
                  style={{ background: 'color-mix(in oklab, var(--loss) 14%, var(--surface))' }}>

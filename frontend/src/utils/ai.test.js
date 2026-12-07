@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { scoreboard } from './ai.js';
+import { aiBook, scoreboard } from './ai.js';
 
 test('scoreboard formats month AI vs you vs NIFTY and the book stats', () => {
   const s = scoreboard({
@@ -17,4 +17,12 @@ test('scoreboard formats month AI vs you vs NIFTY and the book stats', () => {
 test('scoreboard shows dashes when data is missing', () => {
   const s = scoreboard({});
   assert.ok([...s.versus, ...s.stats].every((v) => v.value === '—'));
+});
+
+test('aiBook: total return since the AI began is closed net plus open marks, as a fraction of capital', () => {
+  const b = aiBook({ autopilot: { capital: 200_000 }, pnl: { today: { net: 0, unrealized: 10_000, day_move: 500 } }, card: { totals: { net: -259 } } });
+  assert.equal(b.total, 9_741);
+  assert.equal(b.totalPct, 9_741 / 200_000);
+  assert.equal(aiBook({}).total, null);
+  assert.equal(aiBook({}).totalPct, null);
 });

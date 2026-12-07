@@ -38,5 +38,8 @@ export const aiBook = ({ autopilot, pnl, card } = {}) => {
   const day = t ? (t.net ?? t.realized ?? 0) + (t.day_move ?? t.unrealized ?? 0) : null; // day_move: today's move on open positions, not their gain since entry
   const value = autopilot?.capital != null && card?.totals ? autopilot.capital + (card.totals.net || 0) + (t?.unrealized || 0) : null;
   const dayPct = day != null && autopilot?.capital ? day / autopilot.capital : null;
-  return { value, day, dayPct };
+  // Since the AI began: closed trades' net plus open positions at mark.
+  const total = value != null ? value - autopilot.capital : null;
+  const totalPct = total != null && autopilot.capital ? total / autopilot.capital : null;
+  return { value, day, dayPct, total, totalPct };
 };

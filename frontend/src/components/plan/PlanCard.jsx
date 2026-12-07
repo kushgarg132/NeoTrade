@@ -2,6 +2,7 @@ import React from 'react';
 import Card from '../ui/Card';
 import Badge from '../ui/Badge';
 import { headline, pct } from '../../utils/plan';
+import { dayMonth } from '../../utils/formatters';
 
 const Row = ({ left, right, warn }) => (
   <li className="py-2 border-b border-[var(--border)] last:border-b-0 flex justify-between gap-3">
@@ -25,9 +26,9 @@ const PlanCard = ({ data, open = false }) => {
   const plan = data?.plan;
   if (!plan) return null;
   return (
-    <Card title={`AI plan · ${plan.date}`} action={<Badge kind="neutral">{plan.live ? 'Live' : 'Paper'} · week {plan.week}</Badge>}>
+    <Card title={`AI plan · ${dayMonth(plan.date)}`} action={<Badge kind="neutral">{plan.live ? 'Live' : 'Paper'} · week {plan.week}</Badge>}>
       <Fold open={open} summary={open && !(plan.sells?.length || plan.buys?.length) && !plan.risk_off
-        ? `Holding steady · next rebalance ${new Date(plan.next_rebalance).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })}`
+        ? `Holding steady · next rebalance ${dayMonth(plan.next_rebalance)}`
         : headline(plan)}>
         <div className="space-y-3 text-[15px] text-[var(--text)]">
           <p className="text-[13px] text-[var(--text-muted)]">
@@ -53,7 +54,7 @@ const PlanCard = ({ data, open = false }) => {
               Skipped on news: {Object.entries(plan.news_vetoed).map(([s, why]) => `${s} (${why})`).join(', ')}
             </p>
           )}
-          <p className="text-[13px] text-[var(--text-muted)]">Next rebalance {plan.next_rebalance}.</p>
+          <p className="text-[13px] text-[var(--text-muted)]">Next rebalance {dayMonth(plan.next_rebalance)}.</p>
         </div>
       </Fold>
     </Card>
