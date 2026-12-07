@@ -17,27 +17,55 @@ def _frame(rows):
     return df
 
 
+def _nse(close, prev=None):
+    return {"open": close, "high": close, "low": close, "close": close, "prev": prev or close, "volume": 1}
+
+
 # Yahoo's TRENT: the 2026-06-04 bonus applied from 2026-01-01, so 12-31 -> 01-01 reads -33%.
-TRENT = _frame([("2025-12-31", 4270, 4290, 4250, 4272.7, 100), ("2026-01-01", 2860, 2870, 2850, 2860.7, 150),
-                ("2026-01-02", 2900, 2940, 2890, 2935.4, 150)])
-NSE_JAN1 = {"2026-01-01": {"TRENT": {"open": 4280, "high": 4300, "low": 4260, "close": 4297.4, "prev": 4279.0,
-                                     "volume": 100}}}
+TRENT = _frame([("2025-12-30", 4250, 4270, 4240, 4260.0, 100), ("2025-12-31", 4270, 4290, 4250, 4272.7, 100),
+                ("2026-01-01", 2860, 2870, 2850, 2860.7, 150), ("2026-01-02", 2900, 2940, 2890, 2935.4, 150)])
+NSE_JAN1 = {"2025-12-30": {"TRENT": _nse(4262.0)}, "2025-12-31": {"TRENT": _nse(4279.0)},
+            "2026-01-01": {"TRENT": _nse(4297.4, 4279.0)}}
+TRENT_MOVE = ("TRENT", "2026-01-01", 2860.7 / 4272.7 - 1, [("2025-12-30", 4260.0), ("2025-12-31", 4272.7),
+                                                           ("2026-01-01", 2860.7)])
 
 
-def test_a_move_nse_did_not_see_is_an_artifact_and_one_it_saw_is_only_flagged():
-    found = bar_checks.artifacts([("TRENT", "2026-01-01", -0.330), ("STAR", "2024-12-06", -0.540)],
-                                 {**NSE_JAN1, "2024-12-06": {"STAR": {"open": 700, "high": 1, "low": 1,
-                                                                      "close": 682.55, "prev": 1485.05, "volume": 1}}})
-    trent, star = found
-    assert trent["kind"] == "misdated_adjustment" and trent["factor"] == pytest.approx(0.67 / (1 + 0.004302), rel=1e-3)
+def test_a_step_nse_did_not_see_is_an_artifact_and_a_move_it_saw_is_only_flagged():
+    star = ("STAR", "2024-12-06", -0.54, [("2024-12-04", 1480.0), ("2024-12-05", 1485.05), ("2024-12-06", 682.55)])
+    nse = {**NSE_JAN1, "2024-12-04": {"STAR": _nse(1480.0)}, "2024-12-05": {"STAR": _nse(1485.05)},
+           "2024-12-06": {"STAR": _nse(682.55, 1485.05)}}
+    trent, star = bar_checks.artifacts([TRENT_MOVE, star], nse)
+    assert trent["kind"] == "misdated_adjustment"
+    assert trent["factor"] == pytest.approx((2860.7 / 4297.4) / (4272.7 / 4279.0), rel=1e-6)
     assert star["kind"] == "large_move" and star["factor"] is None
 
 
+def test_a_single_stale_bar_is_not_an_adjustment():
+    """RAYMOND 2025-03-18 in the store is a copy of 03-17 (1231.35; NSE closed 1428.3), so
+    03-19 reads +15%. Scaling every older bar (the first rule did) would break them all."""
+    move = ("RAYMOND", "2025-03-19", 1416.4 / 1231.35 - 1,
+            [("2025-03-17", 1231.35), ("2025-03-18", 1231.35), ("2025-03-19", 1416.4)])
+    nse = {"2025-03-17": {"RAYMOND": _nse(1231.35)}, "2025-03-18": {"RAYMOND": _nse(1428.3)},
+           "2025-03-19": {"RAYMOND": _nse(1416.4, 1428.3)}}
+    [found] = bar_checks.artifacts([move], nse)
+    assert found["kind"] == "bad_bar" and found["bar"] == "2025-03-18" and found["factor"] is None
+
+
+def test_a_session_missing_from_the_store_is_not_an_artifact():
+    """SILVERCASE: the store has no bar for the Sunday budget session 2026-02-01, so its 02-02
+    move spans two sessions; NSE's previous-close field is the 02-01 close."""
+    move = ("SILVERCASE", "2026-02-02", 23.76 / 31.48 - 1,
+            [("2026-01-29", 37.8), ("2026-01-30", 31.48), ("2026-02-02", 23.76)])
+    nse = {"2026-01-29": {"SILVERCASE": _nse(37.8)}, "2026-01-30": {"SILVERCASE": _nse(31.48)},
+           "2026-02-02": {"SILVERCASE": _nse(23.76, 26.8)}}
+    assert bar_checks.artifacts([move], nse)[0]["kind"] == "large_move"
+
+
 def test_apply_scales_bars_before_the_day_only_while_the_frame_shows_the_raw_jump():
-    fix = bar_checks.artifacts([("TRENT", "2026-01-01", 2860.7 / 4272.7 - 1)], NSE_JAN1)[0]
+    fix = bar_checks.artifacts([TRENT_MOVE], NSE_JAN1)[0]
     fixed = bar_checks.apply(TRENT, [fix])
-    assert fixed["close"].iat[1] / fixed["close"].iat[0] - 1 == pytest.approx(4297.4 / 4279.0 - 1, abs=1e-6)
-    assert fixed["close"].iat[2] == TRENT["close"].iat[2] and fixed["volume"].iat[0] > TRENT["volume"].iat[0]
+    assert fixed["close"].iat[2] / fixed["close"].iat[1] - 1 == pytest.approx(4297.4 / 4279.0 - 1, abs=1e-6)
+    assert fixed["close"].iat[3] == TRENT["close"].iat[3] and fixed["volume"].iat[1] > TRENT["volume"].iat[1]
     # A frame that no longer shows the jump (Yahoo fixed it, or the broker's frame) is left alone.
     assert bar_checks.apply(fixed, [fix]).equals(fixed)
 

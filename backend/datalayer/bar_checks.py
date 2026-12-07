@@ -5,11 +5,11 @@ day: TRENT's 2026-06-04 bonus from 2026-01-01 (a fake -33% day, every older clos
 high), CONCOR's 2025-07-04 bonus from 2025-01-01. And it never adjusts demergers.
 
 - `check` (end of every `bars.loop` pass): every stored one-day move over JUMP since `since`
-  is compared with NSE's return that day (bhavcopy close / previous close). When the two
-  disagree by more than DISAGREE and the store's move is the bigger one, the store carries an
-  artifact: a `bar_corrections` row scales every bar before that day so the store's return
-  becomes NSE's, and the stored bars are fixed at once. A big move NSE agrees with is kept as
-  `large_move` for review (a demerger, or a real crash). It also compares the latest session's
+  is checked against NSE's closes on the same dates (`artifacts`). A move NSE does not show
+  that holds from that day on is a misdated adjustment: a `bar_corrections` row scales every
+  bar before that day so the store matches NSE, and the stored bars are fixed at once. A big
+  move NSE agrees with is kept as `large_move` for review (a demerger, or a real crash); a
+  single stale bar is kept as `bad_bar`. It also compares the latest session's
   closes with NSE (`latest`) for the data-quality check.
 - `bars.write` re-applies corrections to every frame that still shows the raw jump, so the
   weekly full re-download from Yahoo cannot bring an artifact back, and a Yahoo fix is not
@@ -18,7 +18,7 @@ high), CONCOR's 2025-07-04 bonus from 2025-01-01. And it never adjusts demergers
   from NSE's own prices: bars before the ex-date scale by ex-date open / previous close.
 
 ponytail: bhavcopy UDiFF starts 2024-07-08; older history is unchecked. One file per
-candidate day, fetched on demand.
+candidate day and the two sessions before it, fetched on demand.
 """
 
 import io
@@ -72,21 +72,30 @@ async def fetch(day: date) -> Optional[dict]:
     return _cache[day]
 
 
-def artifacts(moves: list[tuple[str, str, float]], nse: dict[str, Optional[dict]]) -> list[dict]:
-    """Pure. `moves` = (symbol, day, store return); `nse` = day -> parsed file (None: no session).
-    -> corrections for moves NSE does not show, `large_move` rows for those it does."""
+def artifacts(moves: list[tuple], nse: dict[str, Optional[dict]]) -> list[dict]:
+    """Pure. `moves` = (symbol, day, store return, [(date, store close)] for the two sessions
+    before `day` and `day`); `nse` = date -> parsed file (None: no session).
+
+    Each store close is divided by NSE's close on the same date (r2, r1, r0). The store
+    agrees with NSE over the move (r0 ~ r1): `large_move`, kept for review. The ratio steps
+    at `day` and holds before it (r1 ~ r2): a misdated adjustment, factor r0/r1. Neither:
+    the store's previous bar alone is off (`bad_bar`, the stale 2025-03-18), not corrected.
+    Same-date closes, not NSE's previous-close field: the store can miss a session (Sunday
+    budget session 2026-02-01) and still be right."""
     out = []
-    for symbol, day, sret in moves:
-        row = (nse.get(day) or {}).get(symbol)
-        if not row or not row["prev"]:
+    for symbol, day, sret, window in moves:
+        rows = [(nse.get(d) or {}).get(symbol) for d, _ in window]
+        if len(window) < 3 or not all(r and r["close"] for r in rows):
             continue
-        nret = row["close"] / row["prev"] - 1
+        r2, r1, r0 = (c / r["close"] for (_, c), r in zip(window, rows))
         doc = {"_id": f"{symbol}:{day}", "symbol": symbol, "before": day,
-               "store_ret": round(sret, 6), "nse_ret": round(nret, 6)}
-        if abs(sret - nret) > DISAGREE and abs(sret) > abs(nret):
-            out.append({**doc, "kind": "misdated_adjustment", "factor": (1 + sret) / (1 + nret)})
-        elif abs(sret - nret) <= DISAGREE:
+               "store_ret": round(sret, 6), "nse_ret": round(rows[2]["close"] / rows[1]["close"] - 1, 6)}
+        if abs(r0 / r1 - 1) <= DISAGREE:
             out.append({**doc, "kind": "large_move", "factor": None})
+        elif abs(r1 / r2 - 1) <= DISAGREE:
+            out.append({**doc, "kind": "misdated_adjustment", "factor": r0 / r1})
+        else:
+            out.append({**doc, "kind": "bad_bar", "bar": window[1][0], "factor": None})
     return out
 
 
@@ -131,19 +140,20 @@ async def _scale_stored(db, symbol: str, before: str, factor: float) -> None:
             "volume": (bar.get("volume") or 0) / factor}})
 
 
-async def _moves(db, since: date) -> list[tuple[str, str, float]]:
+async def _moves(db, since: date) -> list[tuple]:
     from backend.datalayer.bars import BARS
 
     out, last = [], {}
     cursor = db[BARS].find({"date": {"$gte": since.isoformat()}, "symbol": {"$not": {"$regex": r"^\^"}}},
                            {"_id": 0, "symbol": 1, "date": 1, "close": 1}).sort([("symbol", 1), ("date", 1)])
     async for b in cursor:
-        prev = last.get(b["symbol"])
-        if prev and prev[1] and b["date"] >= FIRST_DAY.isoformat():
-            ret = b["close"] / prev[1] - 1
+        window = last.setdefault(b["symbol"], [])
+        if len(window) == 2 and window[1][1] and b["date"] >= FIRST_DAY.isoformat():
+            ret = b["close"] / window[1][1] - 1
             if abs(ret) > JUMP:
-                out.append((b["symbol"], b["date"], ret))
-        last[b["symbol"]] = (b["date"], b["close"])
+                out.append((b["symbol"], b["date"], ret, [*window, (b["date"], b["close"])]))
+        window.append((b["date"], b["close"]))
+        del window[:-2]
     return out
 
 
@@ -154,7 +164,7 @@ async def check(db, since: date, now: Optional[datetime] = None) -> dict:
     known = {d["_id"] async for d in db[CORRECTIONS].find({}, {"_id": 1})}
     moves = [m for m in moves if f"{m[0]}:{m[1]}" not in known]
     nse = {}
-    for day in sorted({m[1] for m in moves}):
+    for day in sorted({d for m in moves for d, _ in m[3]}):
         try:
             nse[day] = await fetch(date.fromisoformat(day))
         except Exception as exc:  # NSE down: those moves wait for the next pass
