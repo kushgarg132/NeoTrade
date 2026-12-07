@@ -1,7 +1,7 @@
 ---
 page: data-ai-jobs
 covers: [backend/datalayer/**, backend/ai/**, backend/chat/**, backend/research/**, backend/prompts/**, backend/scheduler.py, backend/llm.py, backend/llm_tasks.py, backend/gemini_chat.py, backend/model_catalog.py, backend/market_cache.py, backend/routers/news.py, backend/routers/chat.py, backend/routers/plan.py, backend/summaries/**, backend/routers/summaries.py]
-verified_at: f25bab4
+verified_at: e211618
 ---
 # Data layer, AI and background jobs
 
@@ -27,7 +27,7 @@ Path notes: `backend/routers/chat.py` does NOT exist. The news HTTP router is `b
 | `backend/datalayer/backfill_news.py` | N0.5 news history CLI (`python -m backend.datalayer.backfill_news fetch FIRST LAST | estimate | score --max-calls N | outcomes | report`): Google News month searches (each Nifty 200 company, sector, market, macro) + NSE filings by symbol-year into `news_history` via `news.store(coll=)`; triage + score on the **fast** tier with the live prompts (`news._triage_batch/_score_batch(coll=, tier=)`), per-day rewrite prune; outcomes from daily bars at 1/5/20 trading days (Google items base = own day close, filings = last close at or before; `move_`, `sector_move_`); `accuracy.report` into `news_accuracy` `_id=history`. Never read by live triage, weights or the N0.1 gate | `backfill_news.py::fetch` (`--shard K/N` splits searches across side-by-side runs), `::estimate`, `::score`, `::outcomes`, `::moves`, `::base_day`, `::report` |
 | `backend/datalayer/market.py` | calendar, FII/DII flows, rule regime, AI brief, `backdrop` | `market.py::calendar`, `::flows`, `::regime`, `::compute_regime`, `::brief`, `::_brief_due`, `::upcoming`, `::top_items`, `::latest_brief`, `::backdrop` |
 | `backend/datalayer/bars.py` | `daily_bars` + `fundamentals` stores and loops; `::INDEXES` = NIFTY and India VIX (`::INDIA_VIX`, since 2026-11-17, for the Picks VIX filter), fetched each pass and never treated as stocks | `bars.py::loop`, `::fundamentals_loop`, `::read`, `::write`, `::prev_closes`, `::nifty_closes`, `::_due`, `::symbols` |
-| `backend/datalayer/analysis.py` | AnalystAgent answer built from stored scored news | `analysis.py::from_layer`, `::_build` |
+| `backend/datalayer/analysis.py` | AnalystAgent answer built from stored scored news; while news direction is gated (`sentiment:{SYM}` absent) the score is None, items go to the prompt with impact only and `sentiment_score` renders as `analyst.py::UNMEASURED` | `analysis.py::from_layer`, `::_build` |
 | `backend/datalayer/catalysts.py` | overnight catalyst map for gap strategies | `catalysts.py::catalyst_map` |
 
 ### ai (fact layer, tool runner, grounding)
@@ -38,7 +38,7 @@ Path notes: `backend/routers/chat.py` does NOT exist. The news HTTP router is `b
 | `backend/ai/facts/user.py` | user facts (filtered by user_id) + global facts | `portfolio`, `positions`, `journal`, `learning`, `strategy_library`, `built_strategies`; global: `worst_setups` |
 | `backend/ai/grounding.py` | every figure in AI prose must be in the facts | `grounding.py::grounded`, `::unsupported`, `::strip_unsupported`, `::figures`, `::numbers_in` |
 | `backend/ai/sentiment.py` | read-only `sentiment:{SYM}` cache; weighted mean | `sentiment.py::get_cached_sentiment`, `::weighted_sentiment`, `::RECENCY_HALF_LIFE_DAYS` |
-| `backend/ai/analyst_verdict.py` | read-only `analyst_verdict:{SYM}`; refresh | `analyst_verdict.py::get_cached_verdict`, `::refresh_analyst_verdict` |
+| `backend/ai/analyst_verdict.py` | read-only `analyst_verdict:{SYM}`; refresh (gated score stored as 0.0: no AI push either way) | `analyst_verdict.py::get_cached_verdict`, `::refresh_analyst_verdict` |
 
 ### chat
 | path | role | key symbols |
@@ -66,11 +66,11 @@ Path notes: `backend/routers/chat.py` does NOT exist. The news HTTP router is `b
 ### research, analyst, llm, scheduler
 | path | role | key symbols |
 |---|---|---|
-| `backend/research/graph.py` | LangGraph report: resolve, info, analyst, thesis; no signal | `graph.py::ResearchAgent`, `::ResearchReport` |
+| `backend/research/graph.py` | LangGraph report: resolve, info, analyst, thesis; no signal; `ResearchReport.sentiment_score` None while direction is gated (prompt `research_report` v3 then opens "**Not measured.**") | `graph.py::ResearchAgent`, `::ResearchReport` |
 | `backend/research/quick.py` | non-AI snapshot (info, 1y bars, technicals, flags) | `quick.py::quick_analysis`, `::_compute_technicals`, `::QuickAnalysis` |
 | `backend/research/flags.py` | plain-fact chips, never buy/sell | `flags.py::stock_flags` |
 | `backend/research/index_move.py` | AI "why did the index move", Redis-cached | `index_move.py::explain_index_move`, `::_ttl`, `::CACHE_KEY`, `::ExplanationUnavailable` |
-| `backend/ai/analyst.py` | per-stock news score + note (2 LLM calls), 4h cache, 7d last read | `analyst.py::AnalystAgent`, `::_score_news`, `::_report`, `::_extract_json`, `::CACHE_TTL_SECONDS`, `::LAST_TTL_SECONDS`, `::FRESH_IN_SESSION`, `::latest`, `::_write_note`, `::report_sink`, `::emit`; `llm.py::LLMService.stream_completion` |
+| `backend/ai/analyst.py` | per-stock news score + note (2 LLM calls), 4h cache, 7d last read; `sentiment_score` is None unless `accuracy.py::news_direction_trusted` (note still written, no mood, nothing stored to `sentiment:{SYM}`) | `analyst.py::AnalystAgent`, `::_score_news`, `::_report`, `::_extract_json`, `::CACHE_TTL_SECONDS`, `::LAST_TTL_SECONDS`, `::FRESH_IN_SESSION`, `::latest`, `::_write_note`, `::report_sink`, `::emit`, `::UNMEASURED`; `llm.py::LLMService.stream_completion` |
 | `backend/routers/news.py` | news HTTP router (`/news/feed` with `q` search, `/news/symbols`, `/news/symbol/{symbol}`, `/news/results`, admin `/news/accuracy`) + Google News helpers; reads use `get_optional_user` (guests allowed; `mine` ignored for them); `/news/symbol/{symbol}?live` falls back to unscored Google headlines cached 900s | `news.py::news_feed`, `::symbol_news`, `::symbol_history`, `::symbol_results`, `::_live_headlines`, `::news_accuracy`, `::fetch_news_logic`, `::fresh_headlines`, `::fetch_google_news`, `::_title_key` |
 | `backend/research/search.py` | query to instrument; optional LLM peers | `search.py::resolve_company_query`, `::_find_peers` |
 | `backend/datalayer/stock_info.py` | yfinance company info and price history (logic only, no routes) | `stock_info.py::fetch_stock_info_logic`, `::fetch_price_history_logic` |
