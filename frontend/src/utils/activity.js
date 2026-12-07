@@ -36,3 +36,17 @@ export const foldRefusals = (rows = []) => {
   const [reason, reasonCount] = [...counts].sort((a, b) => b[1] - a[1])[0] || [null, 0];
   return { shown: rows.filter((r) => r.status !== 'REFUSED'), refused, reason, reasonCount };
 };
+
+const istDay = (d) => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
+/** The rows whose time falls on now's IST date. */
+export const todayRows = (rows = [], now = new Date()) => rows.filter((r) => istDay(r.at) === istDay(now));
+
+/** The trade id a FILLED row belongs to: same symbol and strategy, entry (same side as the trade) or exit within 2 minutes. */
+export const tradeFor = (row, trades = []) => {
+  if (row?.status !== 'FILLED') return null;
+  const at = new Date(row.at).getTime();
+  const hit = trades.find((t) => t.symbol === row.symbol && t.strategy === row.strategy
+    && Math.abs(new Date(row.side === t.side ? t.entry_at : t.exit_at).getTime() - at) <= 120000);
+  return hit ? hit.id : null;
+};
