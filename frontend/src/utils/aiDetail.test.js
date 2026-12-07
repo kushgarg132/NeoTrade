@@ -27,6 +27,17 @@ test('tradeSummary: open has no net, closed nets costs', () => {
   assert.equal(c.held, '2d');
 });
 
+test('tradeSummary: return and unrealized', () => {
+  const o = tradeSummary({ status: 'OPEN', side: 'BUY', entry_price: 100, quantity: 10, mark: 110, unrealized: 95 });
+  assert.equal(o.ret, 0.1);
+  assert.equal(o.unrealized, 95);
+  const n = tradeSummary({ status: 'OPEN', side: 'BUY', entry_price: 100, quantity: 10 });
+  assert.equal(n.ret, null);
+  assert.equal(n.unrealized, null);
+  assert.equal(tradeSummary({ status: 'OPEN', side: 'SELL', entry_price: 100, quantity: 10, mark: 90 }).ret, 0.1);
+  assert.equal(tradeSummary({ status: 'CLOSED', realized_pnl: 300, costs: 10, entry_price: 100, quantity: 10 }).ret, 0.29);
+});
+
 test('openTradeIds maps each open trade symbol to its id; no trade -> undefined', () => {
   const ids = openTradeIds([{ id: 'a', symbol: 'TCS', status: 'OPEN' }, { id: 'b', symbol: 'INFY', status: 'OPEN' }, { id: 'c', symbol: 'SBIN', status: 'CLOSED' }]);
   assert.deepEqual(ids, { TCS: 'a', INFY: 'b' });

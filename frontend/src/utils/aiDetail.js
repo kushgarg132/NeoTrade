@@ -24,7 +24,11 @@ export const tradeSummary = (t) => {
   const open = t?.status === 'OPEN';
   const costs = t?.costs || 0;
   const gross = open ? null : t?.realized_pnl ?? 0;
-  return { open, gross, costs, net: open ? null : gross - costs, held: heldFor(t?.entry_at, t?.exit_at) };
+  const net = open ? null : gross - costs;
+  const cost = (t?.entry_price || 0) * (t?.quantity || 0);
+  const move = typeof t?.mark === 'number' && t.entry_price ? ((t.mark - t.entry_price) / t.entry_price) * (t.side === 'SELL' ? -1 : 1) : null;
+  const ret = open ? move : cost ? net / cost : null;
+  return { open, gross, costs, net, ret, unrealized: t?.unrealized ?? null, held: heldFor(t?.entry_at, t?.exit_at) };
 };
 
 /** symbol -> id of its open trade, from GET /trading/trades?status=OPEN. A symbol with none is absent (callers fall back to the stock). */
