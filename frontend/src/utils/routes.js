@@ -2,7 +2,7 @@
 export const LAB_PAGES = ['strategies', 'options', 'runs', 'forward', 'news', 'handbook', 'backlog', 'beta'];
 
 export const ROUTES = [
-  '/', '/money', '/ideas', '/ideas/history', '/ideas/:id', '/ai', '/market', '/stock/:symbol',
+  '/', '/money', '/ideas', '/ideas/history', '/ideas/:id', '/ai', '/ai/activity', '/market', '/stock/:symbol',
   '/ai/strategy/:name', '/ai/trade/:id', '/money/trade/:id', '/market/index/:ticker', '/market/sector/:name', '/news/:id',
   '/settings', '/settings/brokers', '/settings/guardrails', '/settings/portfolio', '/settings/notifications', '/settings/goal', '/settings/ai', '/settings/autopilot', '/settings/lab', ...LAB_PAGES.map((p) => `/settings/lab/${p}`), '/reports/weekly', '/login', '/profile',
 ];
@@ -21,7 +21,7 @@ export const MOVED = [
   ['/portfolio', '/money'], ['/portfolio/holdings', '/money?tab=holdings'], ['/portfolio/tax', '/money?tab=tax'],
   ['/portfolio/import', '/money?tab=holdings'], ['/portfolio/news', '/market?tab=news'],
   ['/portfolio/watchlist', '/market?tab=watchlist'], ['/journal', '/money?tab=journal'], ['/picks', '/ideas'],
-  ['/ai/book', '/ai?tab=positions'], ['/ai/activity', '/ai?tab=activity'],
+  ['/ai/book', '/ai?tab=positions'],
   ['/lab', LAB], ['/lab/limits', LIMITS], ['/settings/profile', '/profile'],
   ...['options', 'runs', 'forward', 'handbook', 'backlog'].map((p) => [`/lab/${p}`, `/settings/lab/${p}`]),
   ['/mine', '/money'], ['/mine/holdings', '/money?tab=holdings'], ['/mine/tax', '/money?tab=tax'],

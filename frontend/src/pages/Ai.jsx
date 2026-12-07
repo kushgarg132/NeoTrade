@@ -11,7 +11,8 @@ import Skeleton from '../components/ui/Skeleton';
 import Scoreboard from '../components/ai/Scoreboard';
 import RotationScorecard from '../components/ai/RotationScorecard';
 import Positions from '../components/ai/Positions';
-import Activity from '../components/ai/Activity';
+import Today from '../components/ai/Today';
+import { aiTab } from '../utils/aiDetail';
 import StopAi from '../components/ai/StopAi';
 import { useForward } from '../components/ForwardBadge';
 import api, { endpoints } from '../utils/api';
@@ -21,8 +22,8 @@ import { inr } from '../components/ui/format';
 import { aiBook } from '../utils/ai';
 import { asOf } from '../utils/formatters';
 
-const IDS = ['scoreboard', 'positions', 'activity'];
-const TABS = [{ id: 'scoreboard', label: 'Scoreboard' }, { id: 'positions', label: 'Positions' }, { id: 'activity', label: 'Activity' }];
+const IDS = ['today', 'holdings', 'record'];
+const TABS = [{ id: 'today', label: 'Today' }, { id: 'holdings', label: 'Holdings' }, { id: 'record', label: 'Record' }];
 
 /** One independent fetch: a failing section never blanks the page. */
 const useLoad = (fetcher) => {
@@ -46,7 +47,7 @@ const f = {
 };
 
 const Ai = () => {
-  const [tab, setTab] = useTabParam(IDS);
+  const [tab, setTab] = useTabParam(IDS, 'today', 'tab', aiTab);
   const today = useLoad(f.today);
   const pnl = useLoad(f.pnl);
   const card = useLoad(f.card);
@@ -59,10 +60,10 @@ const Ai = () => {
 
   useTopic('pnl', (m) => m.data?.paper && pnl.reload());
   useRefetchOn(['positions', 'trades'], () => { positions.reload(); card.reload(); });
-  useRefetchOn(['autopilot'], log.reload);
+  useRefetchOn(['autopilot'], () => { log.reload(); plan.reload(); });
   useReconnect(() => { today.reload(); pnl.reload(); });
   // Open positions are marked to market: their unrealised figure moves without any trade event.
-  useLivePoll(() => { today.reload(); pnl.reload(); positions.reload(); log.reload(); }, 60_000);
+  useLivePoll(() => { today.reload(); pnl.reload(); positions.reload(); log.reload(); plan.reload(); }, 60_000);
 
   const ap = today.data?.autopilot;
   const on = ap?.enabled && !stopped;
@@ -84,7 +85,7 @@ const Ai = () => {
               <p role="alert" className="mt-3 rounded-[12px] px-3 py-2 text-[14px] font-medium text-[var(--loss)]"
                  style={{ background: 'color-mix(in oklab, var(--loss) 14%, var(--surface))' }}>
                 Daily loss limit hit{kill.reason ? ` (${kill.reason})` : ''}: live trading stopped for today. It does not re-arm on its own.
-                {positions.loaded && !positions.error && ` ${open ? `${open} position${open === 1 ? '' : 's'} still open, see Positions.` : 'No positions open.'}`}
+                {positions.loaded && !positions.error && ` ${open ? `${open} position${open === 1 ? '' : 's'} still open, see Holdings.` : 'No positions open.'}`}
               </p>
             )}
             {!ap ? <div className="mt-3"><ErrorLine message="Couldn't load the autopilot status." onRetry={today.retry} /></div> : (
@@ -118,10 +119,10 @@ const Ai = () => {
         )}
       </div>
       <div className="mb-3"><Tabs tabs={TABS} value={tab} onChange={setTab} label="AI sections" /></div>
-      {tab === 'scoreboard' && <div className="mb-3"><RotationScorecard /></div>}
-      {tab === 'scoreboard' && <Scoreboard board={{ ...today, data: today.data?.scoreboard }} card={card} forward={forward} capital={ap?.capital} mineValue={overview.data?.headline?.value} />}
-      {tab === 'positions' && <Positions state={positions} />}
-      {tab === 'activity' && <Activity state={log} plan={plan.data} />}
+      {tab === 'record' && <div className="mb-3"><RotationScorecard /></div>}
+      {tab === 'record' && <Scoreboard board={{ ...today, data: today.data?.scoreboard }} card={card} forward={forward} capital={ap?.capital} mineValue={overview.data?.headline?.value} />}
+      {tab === 'holdings' && <Positions state={positions} plan={plan.data?.plan} />}
+      {tab === 'today' && <Today log={log} plan={plan} positions={positions} onAllHoldings={() => setTab('holdings')} />}
     </Layout>
   );
 };

@@ -33,6 +33,7 @@ const Market = lazy(TAB_PAGES[4]);
 const Stock = lazy(() => import('./pages/Stock'));
 const WeeklyReport = lazy(() => import('./pages/WeeklyReport'));
 const AiStrategy = lazy(() => import('./pages/AiStrategy'));
+const AiActivity = lazy(() => import('./pages/AiActivity'));
 const AiTrade = lazy(() => import('./pages/AiTrade'));
 const RoundTrip = lazy(() => import('./pages/RoundTrip'));
 const IndexPage = lazy(() => import('./pages/IndexPage'));
@@ -148,6 +149,7 @@ const App = () => {
       <Route path="/ai" element={gated(<Ai />, AI)} />
       <Route path="/market" element={open(<Market />)} />
       <Route path="/stock/:symbol" element={open(<Stock />)} />
+      <Route path="/ai/activity" element={gated(<AiActivity />, AI)} />
       <Route path="/ai/strategy/:name" element={gated(<AiStrategy />, AI)} />
       <Route path="/ai/trade/:id" element={gated(<AiTrade />, AI)} />
       <Route path="/money/trade/:id" element={gated(<RoundTrip />, MONEY)} />
