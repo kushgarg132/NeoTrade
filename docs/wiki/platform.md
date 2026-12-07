@@ -273,7 +273,7 @@ Generated from `app.routes` (FastAPI 0.141 `_IncludedRouter` walked for prefix a
 | GET | `/api/v1/trading/kill-switch` | `backend/routers/trading.py::get_kill_switch` | user |
 | GET | `/api/v1/trading/fills` | `backend/routers/trading.py::get_fills` | user |
 | GET | `/api/v1/trading/trades` (`status`, `limit`, `venue`, `mode`, `strategy`) | `backend/routers/trading.py::get_trades` | user |
-| GET | `/api/v1/trading/trades/{trade_id}` | `backend/routers/trading.py::get_trade` | user (404 `Trade not found` incl. another user's id) |
+| GET | `/api/v1/trading/trades/{trade_id}` | `backend/routers/trading.py::get_trade` | user (404 `Trade not found` incl. another user's id; an OPEN trade also carries `mark` and `unrealized` (net of costs, from `mark_prices`); a CLOSED one without `exit_reason` gets it from the matching FILLED `autopilot_log` row within 2 minutes) |
 | GET | `/api/v1/trading/instruments` | `backend/routers/market_data.py::search_instruments` | none (guest header search; kept at the `/trading` path, off the gated trading router) |
 | POST | `/api/v1/trading/backtests/{strategy_name}` | `backend/routers/trading.py::run_gate_backtest` | admin |
 | GET | `/api/v1/trading/backtests/{strategy_name}` | `backend/routers/trading.py::latest_gate_backtest` | user |
