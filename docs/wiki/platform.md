@@ -1,7 +1,7 @@
 ---
 page: platform
 covers: [backend/auth/**, backend/core/**, backend/configs/**, backend/ws/**, backend/system/**, backend/profile/**, backend/routers/**, backend/server.py, backend/timing.py, backend/jobs.py, backend/job_queue.py, backend/.importlinter, backend/database.py, backend/prefs.py, backend/alerts.py, backend/app_settings.py, backend/locks.py, backend/rate_limit.py, backend/log_redaction.py, backend/broadcast.py, backend/runs.py, backend/marks.py, backend/analytics.py, backend/__init__.py, docker-compose.yml, backend/Dockerfile, backend/.dockerignore, backend/requirements.txt, backend/requirements.lock, .github/**]
-verified_at: 1c8a291
+verified_at: bf92b06e
 ---
 # Platform: app shell, auth, live socket, settings, endpoint map, deploy
 
@@ -247,7 +247,7 @@ Generated from `app.routes` (FastAPI 0.141 `_IncludedRouter` walked for prefix a
 | GET | `/api/v1/trading/positions` | `backend/routers/trading.py::get_positions` | user |
 | GET | `/api/v1/trading/kill-switch` | `backend/routers/trading.py::get_kill_switch` | user |
 | GET | `/api/v1/trading/fills` | `backend/routers/trading.py::get_fills` | user |
-| GET | `/api/v1/trading/trades` (`status`, `limit`, `venue`, `mode`, `strategy`) | `backend/routers/trading.py::get_trades` | user |
+| GET | `/api/v1/trading/trades` (`status`, `limit`, `venue`, `mode`, `strategy`) | `backend/routers/trading.py::get_trades` | user (rows carry `round_trip_id`, see trading-engine) |
 | GET | `/api/v1/trading/trades/{trade_id}` | `backend/routers/trading.py::get_trade` | user (404 `Trade not found` incl. another user's id; an OPEN trade also carries `mark` and `unrealized` (net of costs, from `mark_prices`); a CLOSED one without `exit_reason` gets it from the matching FILLED `autopilot_log` row within 2 minutes) |
 | GET | `/api/v1/trading/instruments` | `backend/routers/market_data.py::search_instruments` | none (guest header search; kept at the `/trading` path, off the gated trading router) |
 | GET | `/api/v1/analytics/pnl` | `backend/routers/analytics.py::get_pnl` | user |

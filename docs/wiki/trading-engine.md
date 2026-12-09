@@ -1,7 +1,7 @@
 ---
 page: trading-engine
 covers: [backend/engine/**, backend/strategies/indicators.py, backend/risk/**, backend/autopilot/**, backend/brokers/**, backend/data/**, backend/instruments/**, backend/routers/trading.py, backend/routers/broker.py]
-verified_at: 5565337
+verified_at: bf92b06e
 ---
 # Trading engine
 
@@ -130,7 +130,7 @@ All behind `get_current_user` at include time (`server.py`: trading, broker rout
 |---|---|---|---|
 | `GET /trading/positions?venue=` | `::get_positions` | user | position dicts marked at read time via `marks.mark_prices` (stored `unrealized_pnl` is 0) |
 | `GET /trading/kill-switch` | `::get_kill_switch` | user | `{tripped, reason, equity, tripped_at}` |
-| `GET /trading/fills`, `/trades` | `::get_fills/get_trades` | user | `venue=live` reads the `user:mine` book; `/trades` params `status`, `limit<=1000`, `venue`, `mode`, `strategy`; `GET /trading/trades/{trade_id}` -> the user's trade (`LedgerStore.get_trade`, unindexed) or 404 `Trade not found`; an OPEN trade gets `mark` and `unrealized` (`(mark - entry) * qty * side sign - costs`, `mark_prices`), a CLOSED one with no `exit_reason` gets the `reason` of the FILLED `autopilot_log` row for the same user, symbol, strategy and opposite side within 2 minutes of `exit_at` (`::get_trade`); `/equity` -> `{equity}` realized only (no marks) |
+| `GET /trading/fills`, `/trades` | `::get_fills/get_trades` | user | `venue=live` reads the `user:mine` book; `/trades` params `status`, `limit<=1000`, `venue`, `mode`, `strategy`; every `/trades` row carries `round_trip_id` (`journal/links.py::attach_round_trip_ids`: live trade's opening fill in `paper_fills` by user+symbol+`entry_at` -> `live_orders.broker_order_id` -> `journal_trades.order_id` -> the round trip holding that fill; None for paper, unlinked or hand-closed trades); `GET /trading/trades/{trade_id}` -> the user's trade (`LedgerStore.get_trade`, unindexed) or 404 `Trade not found`; an OPEN trade gets `mark` and `unrealized` (`(mark - entry) * qty * side sign - costs`, `mark_prices`), a CLOSED one with no `exit_reason` gets the `reason` of the FILLED `autopilot_log` row for the same user, symbol, strategy and opposite side within 2 minutes of `exit_at` (`::get_trade`); `/equity` -> `{equity}` realized only (no marks) |
 | `GET /trading/instruments?q=&limit=` | `routers/market_data.py::search_instruments` (moved off this router so guests can search) | none | `InstrumentMaster.search` |
 | `GET /broker/{b}/status` | `::broker_status` | user | `{state, connected, action}` |
 | `GET /broker/{b}/login-url` | `::broker_login_url` | user | `{url}` (null = credential form, Angel One) |

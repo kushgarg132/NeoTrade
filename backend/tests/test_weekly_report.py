@@ -65,6 +65,7 @@ async def test_every_number(db):
     assert r["you"]["excess"] == pytest.approx(0.033 + 0.06)
     assert r["ai"]["ret"] == pytest.approx(0.01)                                       # (1100-100)/100k
     assert [b["symbol"] for b in r["best"]] == ["WIN"] and [w["symbol"] for w in r["worst"]] == ["LOSE"]
+    assert r["best"][0]["round_trip_id"] == "t1" and r["worst"][0]["round_trip_id"] == "t3"
     assert "ideas" not in r
     j = r["journal"]
     assert j["trades"] == 2 and j["charges"] > 0 and j["net"] == pytest.approx(100 - j["charges"], abs=0.01)
@@ -147,3 +148,10 @@ async def test_a_failed_send_is_retried(db, monkeypatch):
     redis = _Redis()
     assert await weekly.send(db, redis, at(18, 18)) == 0
     assert not redis.keys
+
+
+def test_extremes_link_single_trade_rows_only():
+    trip = lambda i, sym, pnl: {"id": i, "symbol": sym, "pnl": pnl}
+    best, worst = weekly._extremes([trip("x:1", "A", 50), trip("x:2", "B", 30), trip("x:3", "B", 20), trip("x:4", "C", -5)])
+    assert {r["symbol"]: r["round_trip_id"] for r in best} == {"A": "x:1", "B": None}
+    assert worst[0]["round_trip_id"] == "x:4"
