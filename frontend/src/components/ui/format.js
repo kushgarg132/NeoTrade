@@ -47,3 +47,7 @@ export const points = (n, { sign = false } = {}) => {
   const r = Number(v.toFixed(2));
   return `${sgn(r, sign)}${Math.abs(r).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 };
+
+const PRODUCTS = { CNC: 'Delivery', MIS: 'Intraday', NRML: 'Carry forward', MTF: 'Margin (MTF)' };
+/** Broker product code in plain words; unknown codes pass through. */
+export const productLabel = (code) => (code == null ? '' : PRODUCTS[code] ?? code);
