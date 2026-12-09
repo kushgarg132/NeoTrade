@@ -1,5 +1,8 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Search, Loader2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { matchPages } from '../../utils/pages';
+import { useAuth } from '../../context/AuthContext';
 import api, { endpoints } from '../../utils/api';
 import { cn } from '../../utils/cn';
 import { StockIcon } from '../doc/Doc';
@@ -25,6 +28,25 @@ const SmartSearch = ({ onSearch, isLoading, className, compact = false, autoFocu
   const [quotes, setQuotes] = useState({});
   const quoteRequest = useRef(0);
   const boxRef = useRef(null);
+  const inputRef = useRef(null);
+  const isAdmin = useAuth().user?.role === 'admin';
+  const pages = matchPages(query.trim(), isAdmin);
+
+  // Cmd/Ctrl+K, or "/" outside a field, jumps here (the visible search: phones have none until opened).
+  useEffect(() => {
+    const onKey = (e) => {
+      const t = e.target;
+      const typing = t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+      if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey)) {
+        const el = document.querySelector('[data-search-input]');
+        if (el !== inputRef.current || !el) return;
+        e.preventDefault();
+        el.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   useEffect(() => {
     const term = query.trim();
@@ -98,7 +120,7 @@ const SmartSearch = ({ onSearch, isLoading, className, compact = false, autoFocu
     }
   };
 
-  const showList = open && (matches.length > 0 || (query.trim().length >= 2 && !searching));
+  const showList = open && (matches.length > 0 || pages.length > 0 || (query.trim().length >= 2 && !searching));
 
   return (
     <div ref={boxRef} className={cn('relative', className)}>
@@ -113,6 +135,8 @@ const SmartSearch = ({ onSearch, isLoading, className, compact = false, autoFocu
         )}
         <input
           id={inputId}
+          ref={inputRef}
+          data-search-input
           autoFocus={autoFocus}
           type="text"
           role="combobox"
@@ -139,7 +163,7 @@ const SmartSearch = ({ onSearch, isLoading, className, compact = false, autoFocu
           role="listbox"
           className={cn('absolute z-[35] mt-px sheet max-h-72 overflow-y-auto', compact ? 'right-0 w-[min(20rem,calc(100vw-1.5rem))]' : 'left-0 right-0')}
         >
-          {matches.length === 0 ? (
+          {matches.length === 0 && pages.length === 0 ? (
             <li className="px-3 py-3 text-sm text-[var(--text-muted)]">
               No scrip matches “{query.trim()}”.
             </li>
@@ -178,6 +202,15 @@ const SmartSearch = ({ onSearch, isLoading, className, compact = false, autoFocu
                 </button>
               </li>
             ))
+          )}
+          {pages.length > 0 && (
+            <li role="presentation">
+              <p className="px-3 pt-2 pb-1 text-[12px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">Pages</p>
+              {pages.map((pg) => (
+                <Link key={pg.path} to={pg.path} onClick={() => { setQuery(''); setOpen(false); }}
+                      className="block px-3 min-h-11 flex items-center text-sm hover:bg-[var(--accent-soft)]">{pg.label}</Link>
+              ))}
+            </li>
           )}
         </ul>
       )}
