@@ -100,7 +100,7 @@ const Ideas = () => {
               </div>
             ) : (
               <PickList items={fresh.data.items} news={news} results={results} showUnproven={showUnproven}
-                onToggleUnproven={() => setShowUnproven((v) => !v)} hiddenCount={fresh.data.hiddenCount} hiddenReason={fresh.data.hiddenReason} />
+                onToggleUnproven={() => setShowUnproven((v) => !v)} hiddenCount={fresh.data.hiddenCount} hiddenReason={fresh.data.hiddenReason} onChanged={fresh.reload} />
             )}
         </Lane>
 

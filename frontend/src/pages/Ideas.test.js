@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const page = read('./Ideas.jsx');
 const list = read('../components/ideas/PickList.jsx');
+const hero = read('../components/ideas/PickHero.jsx');
 const pickBar = read('../components/ideas/PickBar.jsx');
 const detail = read('./IdeaDetail.jsx');
 const hold = read('../components/ideas/HoldingActions.jsx');
@@ -33,12 +34,17 @@ test('both lanes keep loading, error and empty states, and the admin gate is kep
   assert.match(page, /role === 'admin'/);
 });
 
-test('a pick row: two lines of facts and one status, linking only to the idea page', () => {
-  assert.match(list, /idea\.side/);
-  assert.match(list, /% up/);
+test('top pick card, compact rows that open in place with the plan and the actions', () => {
+  assert.match(list, /<PickHero idea=\{hero\}/);
+  assert.match(list, /statusOf\(i\)\?\.kind !== 'alert'/);
   assert.match(list, /pickStatus\(idea, \{ news: news\?\.\[key\], results: results\?\.\[key\] \}\)/);
-  assert.match(list, /to=\{ideaPath\(idea\.id\)\}/);
-  assert.doesNotMatch(list, /<BuyBar|<PickBar|<Button/);
+  assert.match(list, /aria-expanded=\{open\}/);
+  assert.match(hero, /idea\.side/);
+  assert.match(hero, /% up/);
+  assert.match(hero, /<LevelsLine /);
+  assert.match(hero, /<PickBar [^>]*broken=/);
+  assert.match(hero, /to=\{ideaPath\(idea\.id\)\}/);
+  assert.match(page, /onChanged=\{fresh\.reload\}/);
 });
 
 test('picks best first, C folded behind a toggle, the hold rule stated once', () => {
