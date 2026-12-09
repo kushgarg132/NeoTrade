@@ -6,6 +6,7 @@ import BottomTabs from './layout/BottomTabs';
 import { sectionOf } from './layout/tabs';
 import Header from './layout/Header';
 import StatusStrip from './layout/StatusStrip';
+import Toaster from './ui/Toaster';
 import ErrorBoundary from './ErrorBoundary';
 import api, { endpoints } from '../utils/api';
 import { useReconnect, useTopic } from '../hooks/useStream';
@@ -98,6 +99,7 @@ const Layout = ({ children }) => {
       </div>
 
       <BottomTabs counts={counts} />
+      <Toaster />
     </div>
     </>
   );
