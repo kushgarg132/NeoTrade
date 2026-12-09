@@ -83,7 +83,7 @@ const Ai = () => {
     <Layout>
       <PageHeader title="AI" />
       <div className="mb-3">
-        {today.error || pnl.error ? <ErrorLine message="Couldn't load the AI book." onRetry={() => { today.retry(); pnl.retry(); }} />
+        {(today.error && !today.data) || (pnl.error && !pnl.data) ? <ErrorLine message="Couldn't load the AI book." onRetry={() => { today.retry(); pnl.retry(); }} />
           : !today.loaded || !pnl.loaded ? (
             <>
               <Card><Skeleton rows={2} /></Card>

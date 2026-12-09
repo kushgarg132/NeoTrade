@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Sun, Moon, MessageSquare, Sparkles, Eye, EyeOff, Search, User } from 'lucide-react';
 import SmartSearch from '../dashboard/SmartSearch';
@@ -42,6 +42,15 @@ const Header = () => {
     setSearching(false);
     navigate(stockPath(symbol));
   };
+  // 'search:open' (404 Search button, Cmd/Ctrl+K, "/"): focus the header search, or open the phone one below 640 px.
+  useEffect(() => {
+    const open = () => {
+      if (window.matchMedia('(min-width: 640px)').matches) document.querySelector('[data-search-input]')?.focus();
+      else setSearching(true);
+    };
+    window.addEventListener('search:open', open);
+    return () => window.removeEventListener('search:open', open);
+  }, []);
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--surface)]" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
       <div className="max-w-[1120px] px-4 lg:px-8 h-14 flex items-center justify-between gap-2">

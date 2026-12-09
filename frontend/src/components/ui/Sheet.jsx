@@ -17,12 +17,8 @@ export default function Sheet({ open, onClose, title, footer, children, wide = f
     const d = ref.current;
     if (!d) return;
     const fire = () => onClose?.();
-    d.addEventListener('close', fire);
-    d.addEventListener('cancel', fire);
-    return () => {
-      d.removeEventListener('close', fire);
-      d.removeEventListener('cancel', fire);
-    };
+    d.addEventListener('close', fire); // Escape fires cancel then close: listen to close only
+    return () => d.removeEventListener('close', fire);
   }, [onClose]);
 
   const down = (e) => {
@@ -54,7 +50,7 @@ export default function Sheet({ open, onClose, title, footer, children, wide = f
   return (
     <dialog
       ref={ref}
-      className={`sheet w-full ${wide ? 'max-w-3xl' : 'max-w-[560px]'} max-h-[92dvh] p-0 overflow-hidden rounded-t-[20px] sm:rounded-[20px] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]`}
+      className={`bottom-sheet mt-auto mb-0 mx-auto sm:my-auto w-full ${wide ? 'max-w-3xl' : 'max-w-[560px]'} max-h-[92dvh] p-0 overflow-hidden rounded-t-[20px] sm:rounded-[20px] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]`}
       onClick={(e) => e.target === ref.current && ref.current.close()}
     >
       <div className="flex max-h-[92dvh] flex-col">

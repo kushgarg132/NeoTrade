@@ -37,7 +37,9 @@ const Tip = ({ active, payload, label }) =>
 
 /** Your value against NIFTY on the same rupees, with what went in. GET /mine/history. */
 const ValueChart = ({ onScrub }) => {
-  const [range, setRange] = usePref('nt_range', '1Y');
+  const [stored, setRange] = usePref('nt_range', '1Y');
+  // The key is shared with the stock chart (1D, 1W, 5Y...): /mine/history takes only RANGES.
+  const range = RANGES.includes(stored) ? stored : '1Y';
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
 

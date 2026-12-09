@@ -528,25 +528,25 @@ html[data-private="on"] :is(.private .figure-md, .private .figure-lg, .private.f
 .edge-fade { mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
 
 /* Bottom sheet on a <dialog>: entry via @starting-style, exit via discrete display/overlay transitions. */
-.sheet {
+.bottom-sheet {
   transform: translateY(100%);
   transition: transform var(--dur-2) var(--ease-in), display var(--dur-2) allow-discrete, overlay var(--dur-2) allow-discrete;
 }
-.sheet[open] {
+.bottom-sheet[open] {
   transform: none;
   transition: transform var(--dur-3) var(--ease-out), display var(--dur-3) allow-discrete, overlay var(--dur-3) allow-discrete;
 }
-@starting-style { .sheet[open] { transform: translateY(100%); } }
-.sheet::backdrop {
+@starting-style { .bottom-sheet[open] { transform: translateY(100%); } }
+.bottom-sheet::backdrop {
   background: rgb(0 0 0 / .5); opacity: 0;
   transition: opacity var(--dur-2) var(--ease-in), display var(--dur-2) allow-discrete, overlay var(--dur-2) allow-discrete;
 }
-.sheet[open]::backdrop { opacity: 1; transition-duration: var(--dur-3), var(--dur-3), var(--dur-3); }
-@starting-style { .sheet[open]::backdrop { opacity: 0; } }
+.bottom-sheet[open]::backdrop { opacity: 1; transition-duration: var(--dur-3), var(--dur-3), var(--dur-3); }
+@starting-style { .bottom-sheet[open]::backdrop { opacity: 0; } }
 @media (min-width: 640px) {
-  .sheet { transform: scale(.97); opacity: 0; transition: transform var(--dur-2) var(--ease-in), opacity var(--dur-2) var(--ease-in), display var(--dur-2) allow-discrete, overlay var(--dur-2) allow-discrete; }
-  .sheet[open] { transform: none; opacity: 1; transition: transform var(--dur-2) var(--ease-out), opacity var(--dur-2) var(--ease-out), display var(--dur-2) allow-discrete, overlay var(--dur-2) allow-discrete; }
-  @starting-style { .sheet[open] { transform: scale(.97); opacity: 0; } }
+  .bottom-sheet { transform: scale(.97); opacity: 0; transition: transform var(--dur-2) var(--ease-in), opacity var(--dur-2) var(--ease-in), display var(--dur-2) allow-discrete, overlay var(--dur-2) allow-discrete; }
+  .bottom-sheet[open] { transform: none; opacity: 1; transition: transform var(--dur-2) var(--ease-out), opacity var(--dur-2) var(--ease-out), display var(--dur-2) allow-discrete, overlay var(--dur-2) allow-discrete; }
+  @starting-style { .bottom-sheet[open] { transform: scale(.97); opacity: 0; } }
 }
 
 /* Route changes: React Router's viewTransition prop; html[data-nav] says which way. */
@@ -570,7 +570,7 @@ html[data-nav="tab"]::view-transition-new(root) { animation: nt-vt-in var(--dur-
   font-variant-numeric: tabular-nums;
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *, *::before, *::after, ::backdrop {
     transition: none !important;
     animation: none !important;
   }

@@ -23,11 +23,12 @@ const DeltaChip = ({ value, pct: p, suffix, format = inr, privateValue = true, t
   const tail = suffix && <span className="font-medium text-[var(--text-muted)]"> {suffix}</span>;
   if (flip) {
     return (
-      <button type="button" onClick={() => setMode(pctOnly ? 'inr' : 'pct')} aria-label={pctOnly ? 'Show change in rupees' : 'Show change in percent'}
+      <button type="button" onClick={() => setMode(pctOnly ? 'inr' : 'pct')} aria-pressed={pctOnly}
               className={`${cls} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]`} style={{ background: `var(${bg})` }}>
         {arrow}
         {pctOnly ? pct(p / 100, { sign: true }) : format(value, { sign: true })}
         {tail}
+        <span className="sr-only">{pctOnly ? '. Show in rupees' : '. Show in percent'}</span>
       </button>
     );
   }

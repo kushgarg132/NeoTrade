@@ -113,17 +113,17 @@ const Row = ({ h, news, index, onActions }) => {
   const right = (
     <span className="flex flex-col items-end gap-1">
       <span>{h.value != null ? inr(h.value) : '—'}</span>
-      {/* the chip's toggle is a button inside the row's link: it must not navigate */}
-      <span onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}><DeltaChip value={h.pnl ?? undefined} pct={h.pnl_pct ?? undefined} toggle /></span>
     </span>
   );
+  // The chip's toggle is a button: it sits beside the row's link (ListRow aside), not inside it.
+  const chip = <DeltaChip value={h.pnl ?? undefined} pct={h.pnl_pct ?? undefined} toggle />;
   const rise = { className: 'rise', style: { '--i': index } };
-  if (mf) return <div {...rise}><ListRow title={h.name || h.symbol} sub={sub} extra={extra} right={right} /></div>;
+  if (mf) return <div {...rise}><ListRow title={h.name || h.symbol} sub={sub} extra={extra} right={right} aside={chip} /></div>;
   return (
     <div {...rise} className="rise flex items-center border-b border-[var(--border)] last:border-b-0 [&>a]:border-b-0">
       <div className="min-w-0 flex-1">
         <ListRow to={stockPath(h.symbol)} symbol={h.symbol} title={<span className="inline-flex items-center gap-1.5"><span className="truncate">{h.symbol}</span><NewsDot entry={news} />{newsToday(news) && <Badge kind={newsTone(news) === 'neg' ? 'alert' : 'neutral'}>News</Badge>}</span>}
-          sub={sub} extra={extra} right={right} />
+          sub={sub} extra={extra} right={right} aside={chip} />
       </div>
       <button type="button" aria-label={`${h.symbol}: actions`} onClick={() => onActions(h)}
         className="tap inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[12px] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]">

@@ -9,8 +9,9 @@ import { markNav } from '../../utils/navDirection';
  *  `dense` is the 36 px trader-list row: more rows per glance, for lists only.
  *  `extra` sits under the sub-line, untruncated (a news item's impact chips).
  *  `privateValue={false}` for public figures (market quotes) that hide-amounts must not blur.
+ *  `aside` is an interactive control rendered beside the row's link (a button inside an <a> is invalid).
  *  `symbol` leads the row with that stock's logo. */
-const ListRow = ({ title, sub, extra, right, rightTone = 'neutral', to, onClick, chevron = true, dense = false, privateValue = true, symbol }) => {
+const ListRow = ({ title, sub, extra, right, rightTone = 'neutral', to, onClick, chevron = true, dense = false, privateValue = true, symbol, aside }) => {
   const body = (
     <>
       {symbol && <StockIcon symbol={symbol} className={dense ? 'size-7' : 'size-8'} />}
@@ -25,9 +26,13 @@ const ListRow = ({ title, sub, extra, right, rightTone = 'neutral', to, onClick,
   );
   const tap = to || onClick ? ' tap hover:bg-[var(--surface-2)] active:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]' : '';
   const cls = `flex w-full items-center gap-3 ${dense ? 'min-h-9 py-1' : 'min-h-14 py-2'} text-left border-b border-[var(--border)] last:border-b-0${tap}`;
-  if (to) return <Link to={to} viewTransition onClick={() => markNav('push')} className={cls}>{body}</Link>;
+  if (to) {
+    const link = <Link to={to} viewTransition onClick={() => markNav('push')} className={aside ? cls.replace('w-full', 'min-w-0 flex-1') : cls}>{body}</Link>;
+    // `aside` (an interactive chip) sits beside the link, never inside it.
+    return aside ? <div className={`flex items-center gap-2 ${dense ? 'min-h-9' : 'min-h-14'} border-b border-[var(--border)] last:border-b-0 [&>a]:border-b-0`}>{link}{aside}</div> : link;
+  }
   if (onClick) return <button type="button" onClick={onClick} className={cls}>{body}</button>;
-  return <div className={cls}>{body}</div>;
+  return <div className={cls}>{body}{aside}</div>;
 };
 
 export default ListRow;

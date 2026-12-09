@@ -180,7 +180,7 @@ const OrdersCard = ({ trades }) => {
               <li key={t.id}>
                 <ListRow
                   symbol={t.symbol} title={t.symbol}
-                  to={t.round_trip_id ? roundTripPath(t.round_trip_id) : stockPath(t.symbol)}
+                  to={stockPath(t.symbol)}
                   sub={`${product} · ${tab === 'OPEN' ? `${t.side} ${formatQuantity(t.quantity)} @ ${inr(t.entry_price)}` : `${inr(t.entry_price)} to ${inr(t.exit_price)}`}`}
                   right={value ? inr(value, { sign: tab === 'CLOSED' }) : undefined}
                   rightTone={tab === 'CLOSED' ? tone(value) : 'neutral'}

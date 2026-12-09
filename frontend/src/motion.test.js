@@ -35,7 +35,14 @@ test('reduced motion also kills view transitions', () => {
   assert.match(rm, /::view-transition-old/);
 });
 
-test('.sheet enters via @starting-style and exits via allow-discrete', () => {
+test('.bottom-sheet enters via @starting-style and exits via allow-discrete', () => {
   assert.match(motion, /@starting-style/);
   assert.match(motion, /allow-discrete/);
+});
+
+test('the sheet rules use .bottom-sheet, never the Tailwind `sheet` utility name; backdrop honours reduced motion', () => {
+  assert.doesNotMatch(css, /^\s*\.sheet[\s[:{]/m);
+  assert.match(css, /\.bottom-sheet\[open\]/);
+  const rm = css.slice(css.lastIndexOf('@media (prefers-reduced-motion: reduce)'));
+  assert.match(rm, /::backdrop/);
 });

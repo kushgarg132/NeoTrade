@@ -15,9 +15,9 @@ export const useLoad = (fn, { timeout = 10000 } = {}) => {
   const [n, setN] = useState(0);
   useEffect(() => {
     let live = true;
-    const t = setTimeout(() => live && setS((p) => (p.fn === fn && p.loading ? { ...p, slow: true } : p)), timeout);
+    const t = setTimeout(() => live && setS((p) => (p.fn !== fn ? { fn, data: null, error: false, loading: true, slow: true } : p.loading ? { ...p, slow: true } : p)), timeout);
     fn().then((data) => live && setS({ fn, data, error: false, loading: false, slow: false }))
-      .catch(() => live && setS({ fn, data: null, error: true, loading: false, slow: false }))
+      .catch(() => live && setS((p) => ({ fn, data: p.fn === fn ? p.data : null, error: true, loading: false, slow: false }))) // a failed re-read keeps the last good data
       .finally(() => clearTimeout(t));
     return () => { live = false; clearTimeout(t); };
   }, [fn, n, timeout]);

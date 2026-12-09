@@ -110,7 +110,7 @@ everything is off, including view transitions.
 | Push to detail / back | old page fades and slides 24px out, new in from 24px (mirrored on back) | `--dur-3` ease-out | `html[data-nav="push"\|"back"]` |
 | Tab switch | crossfade only | `--dur-3` | `html[data-nav="tab"]` |
 | Tab panel | `opacity 0 to 1, y 4px to 0` | `--dur-2` | `.panel-in` |
-| Sheet | phone `y 100% to 0` (`--dur-3` in, `--dur-2` ease-in out); desktop `opacity`, `scale .97 to 1` | see left | `.sheet` (`<dialog>`), `.sheet-pop` (div overlay) |
+| Sheet | phone `y 100% to 0` (`--dur-3` in, `--dur-2` ease-in out); desktop `opacity`, `scale .97 to 1` | see left | `.bottom-sheet` (`<dialog>`), `.sheet-pop` (div overlay) |
 | Row expand | `opacity 0 to 1, y -4px to 0` | `--dur-1` | `.expand-in` |
 | Chevron | `rotate 0 to 180deg` | `--dur-2` | `.chev` |
 | List first load | `opacity`, `y 6px to 0`, 24 ms stagger via `--i`, max 8 rows | `--dur-2` | `.rise` |

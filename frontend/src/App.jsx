@@ -59,7 +59,7 @@ const NotFound = () => (
         <div className="flex flex-wrap justify-center gap-2">
           <Link to="/"><Button>Today</Button></Link>
           <Link to="/market"><Button variant="secondary">Market</Button></Link>
-          <Button variant="secondary" onClick={() => document.querySelector('[data-search-input]')?.focus()}>Search</Button>
+          <Button variant="secondary" onClick={() => window.dispatchEvent(new Event('search:open'))}>Search</Button>
         </div>
       )}
     />

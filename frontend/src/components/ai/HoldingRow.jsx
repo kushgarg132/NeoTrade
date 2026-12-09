@@ -33,7 +33,8 @@ const HoldingRow = ({ position: p, trade, planHolding, nextRebalance }) => {
         symbol={p.symbol}
         dense
         sub={<span className="whitespace-nowrap">{p.quantity} @ <span className="private">{px(p.avg_price)}</span></span>}
-        right={known ? <span className={`rounded-[8px] ${flash}`} onClick={(e) => e.preventDefault()}><DeltaChip toggle value={pnl} pct={(pnl / (p.quantity * p.avg_price || 1)) * 100} /></span> : '–'}
+        right={known ? null : '–'}
+        aside={known ? <span className={`shrink-0 rounded-[8px] ${flash}`}><DeltaChip toggle value={pnl} pct={(pnl / (p.quantity * p.avg_price || 1)) * 100} /></span> : null}
         rightTone="neutral"
       />
       {hasBar && <div className="pl-10 pb-2"><PositionBar stop={stop} target={target} entry={p.avg_price} mark={mark} /></div>}

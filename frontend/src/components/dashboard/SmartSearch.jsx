@@ -41,7 +41,7 @@ const SmartSearch = ({ onSearch, isLoading, className, compact = false, autoFocu
         const el = document.querySelector('[data-search-input]');
         if (el !== inputRef.current || !el) return;
         e.preventDefault();
-        el.focus();
+        window.dispatchEvent(new Event('search:open')); // Header focuses it, or opens the phone search
       }
     };
     window.addEventListener('keydown', onKey);

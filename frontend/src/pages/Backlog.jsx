@@ -9,6 +9,7 @@ import Button from '../components/ui/Button';
 import Tabs from '../components/ui/Tabs';
 import api, { endpoints } from '../utils/api';
 import { cn } from '../utils/cn';
+import { saveFailed } from '../utils/notify';
 import { AREAS, AREA_COLOR, EFFORTS, STAGES, VIEWS, advance, byStatus, counts, filterItems, stageTime, timeline } from '../utils/backlog';
 
 /**
@@ -138,6 +139,7 @@ const Backlog = () => {
     setNote(null);
     return request().catch((err) => {
       setItems(before);
+      saveFailed('that change');
       setNote(err?.response?.data?.detail?.[0]?.msg || err?.response?.data?.detail || 'That change was not saved.');
     });
   };
