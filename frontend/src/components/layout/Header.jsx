@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Sun, Moon, MessageSquare, Eye, EyeOff, Search, User } from 'lucide-react';
+import { Sun, Moon, MessageSquare, Sparkles, Eye, EyeOff, Search, User } from 'lucide-react';
 import SmartSearch from '../dashboard/SmartSearch';
 import { stockPath } from '../../utils/stocks';
 import { usePrivacy, togglePrivacy } from '../../hooks/usePrivacy';
@@ -44,7 +44,7 @@ const Header = () => {
   };
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--surface)]" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
-      <div className="mx-auto max-w-5xl px-4 h-14 flex items-center justify-between gap-2">
+      <div className="max-w-[1120px] px-4 lg:px-8 h-14 flex items-center justify-between gap-2">
         <Link to="/" className="lg:hidden shrink-0 inline-flex min-h-11 items-center" aria-label="NeoTrade home"><Logo /></Link>
         <SmartSearch compact className="hidden sm:block w-full max-w-xs lg:max-w-sm" onSearch={openStock} />
         <div className="flex items-center gap-0.5 shrink-0 ml-auto">
@@ -54,6 +54,9 @@ const Header = () => {
           <MarketDot />
           <button type="button" onClick={() => window.dispatchEvent(new Event('margin-note:toggle'))} className={cn(BTN, 'lg:hidden')} aria-label="Open the assistant">
             <MessageSquare className="w-5 h-5" />
+          </button>
+          <button type="button" onClick={() => window.dispatchEvent(new Event('margin-note:toggle'))} className={cn(BTN, 'hidden lg:inline-flex gap-2 px-3 text-[14px] font-semibold text-[var(--text)]')}>
+            <Sparkles className="w-4 h-4 text-[var(--accent)]" aria-hidden="true" /> Ask NeoTrade
           </button>
           {/* Guests have no amounts to hide, and the room goes to Sign in on phones. */}
           {user && (
@@ -66,7 +69,7 @@ const Header = () => {
             {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
           </button>
           {user ? (
-            <Link to="/settings" className={BTN} aria-label="Profile and settings">
+            <Link to="/settings" className={cn(BTN, 'min-h-11')} aria-label="Profile and settings">
               <User className="w-5 h-5" />
             </Link>
           ) : (

@@ -294,7 +294,7 @@ const ChatWidget = () => {
         <aside
           role="dialog"
           aria-label="Ask NeoTrade"
-          className="fade-in fixed z-[56] flex flex-col bg-[var(--surface)] border-[var(--border)]
+          className="panel-in lg:fade-in fixed z-[56] flex flex-col bg-[var(--surface)] border-[var(--border)]
             inset-x-0 bottom-0 h-[92dvh] rounded-t-[28px] border-t
             lg:inset-x-auto lg:right-0 lg:top-0 lg:h-dvh lg:w-[420px] lg:rounded-none lg:border-t-0 lg:border-l"
         >
@@ -390,13 +390,6 @@ const ChatWidget = () => {
           </form>
           </>)}
         </aside>
-      )}
-
-      {!open && (
-        <button type="button" onClick={() => setOpen(true)} aria-label="Open the assistant"
-          className="tap fixed bottom-6 right-6 z-50 hidden lg:inline-flex items-center gap-2 min-h-11 rounded-full border border-[var(--border)] bg-[var(--surface)] pl-3.5 pr-4 text-[14px] font-semibold text-[var(--text)] hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]">
-          <Sparkles className="w-4 h-4 text-[var(--accent)]" aria-hidden="true" /> Ask NeoTrade
-        </button>
       )}
     </>
   );

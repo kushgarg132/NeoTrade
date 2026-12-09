@@ -18,11 +18,11 @@ const openBrokerLogin = (e, a) => {
  * when it is empty. The kill switch is the one red strip; live armed and expired logins are amber.
  */
 const StatusStrip = ({ items }) => items.length > 0 && (
-  <div className="mx-auto max-w-5xl px-4 pt-3 space-y-2">
+  <div className="max-w-[1120px] px-4 lg:px-8 pt-3 space-y-2">
     {items.map((a) => (
       <Link key={a.id} to={a.to} role="alert" onClick={a.login ? (e) => openBrokerLogin(e, a) : undefined}
             style={{ background: `color-mix(in oklab, var(${a.danger ? '--loss' : '--warn'}) 14%, var(--surface))` }}
-            className={`tap flex items-center justify-between gap-3 min-h-11 rounded-[12px] px-3 py-2 text-[14px] font-medium ${a.danger ? 'text-[var(--loss)]' : 'text-[var(--warn)]'} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]`}>
+            className={`tap toast-in flex items-center justify-between gap-3 min-h-11 rounded-[12px] px-3 py-2 text-[14px] font-medium ${a.danger ? 'text-[var(--loss)]' : 'text-[var(--warn)]'} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]`}>
         <span>{a.text}</span>
         <span className="shrink-0 font-semibold underline">{a.action}</span>
       </Link>

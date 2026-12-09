@@ -25,6 +25,11 @@ test('nav: accent active, muted inactive, surface bar with border, tap links', (
   }
 });
 
+test('header: 44px profile control and an Ask NeoTrade button', () => {
+  assert.match(src, /min-h-11/);
+  assert.match(src, /Ask NeoTrade/);
+});
+
 test('market dot: green only while the socket is live, amber otherwise', () => {
   assert.match(src, /const color = feed === 'live' \? 'var\(--gain\)' : 'var\(--warn\)';/);
 });

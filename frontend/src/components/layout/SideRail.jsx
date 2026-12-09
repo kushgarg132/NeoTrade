@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { Avatar } from '../common/Avatar';
 import { tabsFor, tabActive } from './tabs';
 import Logo from './Logo';
+import { markNav } from '../../utils/navDirection';
 
 /** Desktop navigation: the bottom tabs as a left rail. */
 const SideRail = ({ counts = {} }) => {
@@ -13,7 +14,7 @@ const SideRail = ({ counts = {} }) => {
   const location = useLocation();
   const { pathname } = location;
   return (
-    <aside className="hidden lg:flex fixed left-0 top-0 h-screen w-56 flex-col border-r border-[var(--border)] bg-[var(--surface)] z-30">
+    <aside className="hidden lg:flex fixed left-0 top-0 h-dvh w-56 flex-col border-r border-[var(--border)] bg-[var(--surface)] z-30">
       <Link to="/" className="px-5 h-14 flex items-center" aria-label="NeoTrade home"><Logo /></Link>
       <nav className="flex-1 px-2 py-2 space-y-1" aria-label="Main">
         {tabsFor(user?.role === 'admin').map((item) => {
@@ -24,6 +25,8 @@ const SideRail = ({ counts = {} }) => {
               key={item.path}
               to={item.path}
               end={item.path === '/'}
+              viewTransition
+              onClick={() => markNav('tab')}
               className={cn(
                 'tap flex items-center gap-3 px-3 min-h-11 rounded-[12px] text-[15px] font-medium',
                 on ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'text-[var(--text-muted)] hover:bg-[var(--surface-2)]',
