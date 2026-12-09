@@ -18,7 +18,9 @@ import StopAi from '../components/ai/StopAi';
 import { pct, tone } from '../components/ui/format';
 import { toneText } from '../components/ui/tone';
 import SetupChecklist from '../components/home/SetupChecklist';
-import SignInCard from '../components/SignInCard';
+import { GoogleButton } from '../components/SignInCard';
+import StillLoading from '../components/ui/StillLoading';
+import { useLoad } from '../utils/useLoad';
 import ListRow from '../components/ui/ListRow';
 import { AiMarkdown } from '../components/ai/AiSummary';
 import useStored from '../hooks/useStored';
@@ -56,8 +58,12 @@ const GuestHome = () => {
   }, []);
   return (
     <Layout>
-      <PageHeader title="Today" />
+      <PageHeader title="Market today" />
       <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+          <p className="min-w-0 flex-1 text-[14px] text-[var(--text)]">Sign in to see your holdings and P&amp;L. Not investment advice.</p>
+          <GoogleButton />
+        </div>
         {indices ? <IndexStrip rows={Array.isArray(indices) ? indices : []} /> : <Skeleton rows={1} />}
         <Card title="Market today">
           {brief.status === 'loading' ? <Skeleton rows={3} />
@@ -72,7 +78,6 @@ const GuestHome = () => {
                 sub={[sourceName(n.source), formatTimeAgo(n.published_at)].filter(Boolean).join(' · ')} />
             ))}
         </Card>
-        <SignInCard title="Track your money" body="Sign in to connect Zerodha, Upstox or Angel One and see your holdings and P&L." />
       </div>
     </Layout>
   );
@@ -81,32 +86,34 @@ const GuestHome = () => {
 // Home: a hub. One call each for today, the account overview and the indices.
 // A failing call keeps its tile's last figure and marks it "Couldn't refresh".
 const MemberHome = () => {
-  const [today, setToday] = useState(null);
   const [overview, setOverview] = useState(null);
   const [indices, setIndices] = useState(null);
   const [pnl, setPnl] = useState(null);
   const [card, setCard] = useState(null);
   const [day, setDay] = useState(undefined); // undefined until the AI day summary has answered (null = none)
-  const [error, setError] = useState(null);
   const [failed, setFailed] = useState({}); // tile -> its last refresh failed
   const [stopped, setStopped] = useState(false); // Stop AI tapped here: hide Stop before /today re-reads
   const need = useNeedCount();
   const isAdmin = useAuth().user?.role === 'admin';
   const reloadNeed = need.reload;
 
+  const fetchToday = useCallback(() => api.get(endpoints.today).then((r) => r.data), []);
+  const todayLoad = useLoad(fetchToday);
+  const today = todayLoad.data;
+  const reloadToday = todayLoad.reload;
+
   const load = useCallback(() => {
     const track = (tile, request, set) => request
       .then((r) => { set(r.data); setFailed((f) => ({ ...f, [tile]: false })); })
       .catch(() => setFailed((f) => ({ ...f, [tile]: true })));
-    api.get(endpoints.today).then((r) => { setToday(r.data); setError(null); })
-      .catch((e) => setError(e?.response?.data?.detail || 'Could not load today.'));
+    reloadToday();
     track('money', api.get(endpoints.mine.overview), setOverview);
     track('ai', api.get(endpoints.analytics.pnl('paper')), setPnl);
     track('ai', api.get(endpoints.analytics.scorecard('paper')), setCard);
     track('market', api.get(endpoints.marketIndices), setIndices);
     api.get(endpoints.summaries.day).then((r) => setDay(r.data.summary ?? null)).catch(() => setDay((d) => d ?? null)); // the digest stands in
     reloadNeed();
-  }, [reloadNeed]);
+  }, [reloadNeed, reloadToday]);
   useEffect(() => { load(); }, [load]);
   useLivePoll(load, 60_000, { always: true });
   // The account hero re-reads every 10 s while NSE trades (the server's pulse is shared for 10 s).
@@ -117,9 +124,14 @@ const MemberHome = () => {
 
   const body = () => {
     if (!today) {
-      return error
-        ? <ErrorLine message={error} onRetry={load} />
-        : <Skeleton rows={4} />;
+      // Failure or a slow load replaces the cards only; the title and the index strip (own fetch) stay.
+      return (
+        <div className="space-y-5">
+          {todayLoad.error ? <ErrorLine message="Couldn't load today." onRetry={reloadToday} />
+            : todayLoad.slow ? <StillLoading onRetry={reloadToday} /> : <Skeleton rows={4} />}
+          <IndexStrip rows={Array.isArray(indices) ? indices : []} />
+        </div>
+      );
     }
     const h = tileHeadlines(today, overview, indices, need.loaded ? need : null, aiBook({ autopilot: today.autopilot, pnl, card }));
     const meta = (tile, m) => (failed[tile] || (tile === 'ideas' && need.error) ? REFRESH_FAILED : m);
@@ -136,9 +148,11 @@ const MemberHome = () => {
           <span aria-hidden="true" className={`w-2 h-2 rounded-full ${today.phase === 'session' ? 'bg-[var(--gain)]' : 'bg-[var(--text-muted)]'}`} />
           {phaseLabel(today.phase)}{opens && ` · ${opens}`}
         </p>
-        <HeroRow headline={headline} nifty={nifty} phase={today.phase} failed={failed.money} onRetry={load} meta={meta('money', h.money.meta)}>
+        <HeroRow ap={today.autopilot} headline={headline} nifty={nifty} phase={today.phase} failed={failed.money} onRetry={load} meta={meta('money', h.money.meta)}>
           <GoalTile compact />
         </HeroRow>
+        <div className="space-y-5 lg:grid lg:grid-cols-2 lg:gap-6 lg:space-y-0 lg:items-start">
+          <div className="space-y-5">
         <SetupChecklist setup={today.setup} />
         <NeedsYou need={need} isAdmin={isAdmin} onDone={load} />
         {/* The third glance question, "is anything running I should stop?", answered next to the first two. */}
@@ -159,6 +173,8 @@ const MemberHome = () => {
           </Link>
           {aiOn && <StopAi compact onStopped={() => { setStopped(true); load(); }} />}
         </section>
+          </div>
+          <div className="space-y-5">
         {/* Its moves and lines come from three answers; drawn once they are all in, not swapped a second later. */}
         {day !== undefined && (overview || failed.money)
           ? <TodayCard moves={headline?.news_moves} kind={kind} text={kind ? today[kind] : undefined} summary={day} />
@@ -166,6 +182,8 @@ const MemberHome = () => {
         <SinceCard changes={today.changes} headline={headline} phase={today.phase} />
         <IndexStrip rows={rows} />
         <WeeklyLink />
+          </div>
+        </div>
       </div>
     );
   };

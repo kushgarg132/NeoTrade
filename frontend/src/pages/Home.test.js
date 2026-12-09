@@ -103,3 +103,11 @@ test('the Today card draws once its three sources are in, not swapped a second l
   assert.match(page, /day !== undefined && \(overview \|\| failed\.money\)/);
   assert.match(page, /setDay\(\(d\) => d \?\? null\)/); // a failed summary still lets the digest show
 });
+
+test('Today: bounded load, account switch without deployed, guest leads with sign-in', () => {
+  assert.match(page, /StillLoading/);
+  assert.match(page, /Market today/);
+  assert.match(hero, /'Your account'/);
+  assert.match(hero, /'AI account'/);
+  assert.doesNotMatch(hero, /deployed/);
+});

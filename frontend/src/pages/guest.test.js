@@ -25,7 +25,7 @@ test('App: a public page waits for the session check, as RequireAuth does', () =
 test('Home: guests get brief, indices, five news items and one sign-in card', () => {
   assert.match(home, /useAuth\(\)/);
   const guest = home.slice(home.indexOf('const GuestHome = '), home.indexOf('\nconst ', home.indexOf('const GuestHome = ') + 10));
-  assert.match(guest, /SignInCard title="Track your money" body="Sign in to connect Zerodha, Upstox or Angel One and see your holdings and P&L\."/);
+  assert.match(guest, /<GoogleButton \/>/);
   assert.match(guest, /endpoints\.marketBrief/);
   assert.match(guest, /endpoints\.marketIndices/);
   assert.match(guest, /endpoints\.newsFeed, \{ params: \{ limit: 5 \} \}/);
