@@ -6,7 +6,7 @@ import PageHeader from '../components/ui/PageHeader';
 import Card from '../components/ui/Card';
 import Hero from '../components/ui/Hero';
 import DeltaChip from '../components/ui/DeltaChip';
-import Tabs, { useTabParam } from '../components/ui/Tabs';
+import Tabs, { TabPanel, useTabParam } from '../components/ui/Tabs';
 import Button from '../components/ui/Button';
 import Skeleton from '../components/ui/Skeleton';
 import ErrorLine from '../components/ui/ErrorLine';
@@ -28,6 +28,7 @@ import { StockIcon } from '../components/doc/Doc';
 import api, { endpoints } from '../utils/api';
 import { bareSymbol, marketPhase } from '../utils/formatters';
 import useLivePoll from '../hooks/useLivePoll';
+import { saveFailed } from '../utils/notify.js';
 import { stockTab } from '../utils/stocks';
 import { positionSummary, toBars } from '../utils/stock';
 import { px } from '../components/ideas/levels';
@@ -81,6 +82,7 @@ const Stock = () => {
 
   // Watch / Watching: GET /watchlist once, then add or remove (the Watchlist page had no way to add).
   const [watchRaw, setWatch] = useState(null); // { symbol, on } | null while unknown
+  const [watchBusy, setWatchBusy] = useState(false);
   const watching = !user ? false : watchRaw?.symbol === symbol ? watchRaw.on : null;
   useEffect(() => {
     if (!symbol || !user) return;
@@ -92,8 +94,10 @@ const Stock = () => {
     if (!user) { askSignIn(WATCH_OR_TRADE); return; }
     const on = !watching;
     setWatch({ symbol, on });
+    setWatchBusy(true);
     (on ? api.post(endpoints.watchlist.add(symbol)) : api.delete(endpoints.watchlist.remove(symbol)))
-      .catch(() => setWatch({ symbol, on: !on }));
+      .catch(() => { setWatch({ symbol, on: !on }); saveFailed('your watchlist'); })
+      .finally(() => setWatchBusy(false));
   };
 
   // The price itself, every 60 s in session: GET /market/quotes reads the ingest quote cache.
@@ -183,7 +187,7 @@ const Stock = () => {
             action={watching !== null && (
               <button type="button" onClick={toggleWatch} aria-pressed={watching}
                       className={`shrink-0 -my-3 -mr-2 min-h-11 px-2 inline-flex items-center gap-1.5 rounded-[10px] text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${watching ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'}`}>
-                <Star className="w-4 h-4" fill={watching ? 'currentColor' : 'none'} aria-hidden="true" />
+                <Star className={`w-4 h-4 transition-transform duration-[var(--dur-1)] ${watchBusy ? 'scale-90' : ''}`} fill={watching ? 'currentColor' : 'none'} aria-hidden="true" />
                 {watching ? 'Watching' : 'Watch'}
               </button>
             )}
@@ -202,7 +206,9 @@ const Stock = () => {
       {!user && ask?.symbol === symbol && <div id="sign-in" className="mb-3"><SignInCard {...ask} /></div>}
       <div id="stock-tabs" className="scroll-mt-16"><Tabs tabs={TABS} value={tab} onChange={setTab} label="Stock sections" /></div>
       <div className="mt-3 mb-3">
+        <TabPanel id={tab}>
         {tab === 'chart' && quick.error && !closes.length ? <Empty title="No price data" body={`Could not load the price history for ${symbol}${cause(quick.error)}.`} action={<Button variant="secondary" onClick={reloadQuick}>Retry</Button>} /> : panel}
+        </TabPanel>
       </div>
 
       <div className="h-28 lg:h-20" aria-hidden="true" />
