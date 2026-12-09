@@ -9,7 +9,6 @@ import Empty from '../ui/Empty';
 import Button from '../ui/Button';
 import Badge from '../ui/Badge';
 import ListRow from '../ui/ListRow';
-import AsOf from '../ui/AsOf';
 import Hero from '../ui/Hero';
 import DeltaChip from '../ui/DeltaChip';
 import { pct, points, tone } from '../ui/format';
@@ -18,7 +17,7 @@ import { AiMarkdown } from '../ai/AiSummary';
 import useStored from '../../hooks/useStored';
 import useSection from '../../hooks/useSection';
 import { breadthWord, isClosed } from '../../utils/market';
-import { formatDateTime } from '../../utils/formatters';
+import { asOf, formatDateTime } from '../../utils/formatters';
 import { stockPath } from '../../utils/stocks';
 import { indexPath, breadthPath } from '../../utils/routes';
 import { useAuth } from '../../context/AuthContext';
@@ -73,7 +72,7 @@ const Spark = ({ ticker, up }) => {
   }, [ticker]);
   if (line.length < 2) return null;
   return (
-    <div className="mt-1 h-8" aria-hidden="true">
+    <div className="mt-1 h-6" aria-hidden="true">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={line}>
           <YAxis hide domain={['dataMin', 'dataMax']} />
@@ -85,7 +84,7 @@ const Spark = ({ ticker, up }) => {
 };
 
 const IndexTile = ({ i }) => (
-  <Link to={indexPath(i.symbol)} className="tap block min-h-[88px] rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-3 hover:bg-[var(--surface-2)] active:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]">
+  <Link to={indexPath(i.symbol)} aria-label={`${i.name}, ${num(i.value)}, ${pct(i.percent / 100, { sign: true })}`} className="tap block min-h-[88px] rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-3 hover:bg-[var(--surface-2)] active:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]">
     <div className="truncate text-[13px] font-medium text-[var(--text-muted)]">{i.name}</div>
     <div className="mt-1 text-[17px] font-bold tabular-nums text-[var(--text)]">{num(i.value)}</div>
     <div className={`text-[13px] font-semibold tabular-nums ${toneText(tone(i.percent))}`}>{pct(i.percent / 100, { sign: true })}</div>
@@ -103,7 +102,7 @@ const Indices = ({ data, error, retry }) => {
         : !data.length ? <Empty title="No index quotes yet" body="They appear once the market feed is up." action={refresh(retry)} />
         : (
           <>
-            <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">{tiles.map((i) => <IndexTile key={i.symbol} i={i} />)}</div>
+            <div className="grid grid-cols-2 gap-2 min-[420px]:grid-cols-3">{tiles.map((i) => <IndexTile key={i.symbol} i={i} />)}</div>
             {more.length > 0 && (
               <details className="mt-2">
                 <summary className="flex min-h-11 cursor-pointer items-center rounded-[8px] text-[14px] font-semibold text-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]">More indices</summary>
@@ -113,17 +112,16 @@ const Indices = ({ data, error, retry }) => {
                 ))}
               </details>
             )}
-            <AsOf rows={data} />
           </>
         )}
     </Card>
   );
 };
 
-const IndexChips = ({ label, rows }) => rows.length > 0 && (
+const IndexChips = ({ label, region, rows }) => rows.length > 0 && (
   <div>
     <h3 className="mb-1 text-[13px] font-medium text-[var(--text-muted)]">{label}</h3>
-    <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+    <div role="region" aria-label={region} tabIndex={0} className="edge-fade -mx-1 flex gap-2 overflow-x-auto rounded-[8px] px-1 pb-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]">
       {rows.map((i) => (
         <Link key={i.symbol} to={indexPath(i.symbol)} aria-label={`${i.name}: open its page`}
               className="tap shrink-0 rounded-[14px] border border-[var(--border)] bg-[var(--surface)] px-3 py-2 hover:bg-[var(--surface-2)]">
@@ -142,8 +140,8 @@ const MoreIndices = () => {
   return (
     <Card title="NSE indices">
       <div className="space-y-3">
-        <IndexChips label="Broad market" rows={data.broad} />
-        <IndexChips label="Sectors" rows={[...data.sectors].sort((a, b) => b.percent - a.percent)} />
+        <IndexChips label="Broad market" region="Broad market indices" rows={data.broad} />
+        <IndexChips label="Sectors" region="Sector indices" rows={[...data.sectors].sort((a, b) => b.percent - a.percent)} />
       </div>
     </Card>
   );
@@ -194,7 +192,6 @@ const Scan = () => {
       <Card title={bTitle} to={breadthPath()}>
         {word && <p className="mb-2 text-[17px] font-bold text-[var(--text)]">{word}</p>}
         <BreadthBar b={data.breadth} />
-        <AsOf at={data.at} />
       </Card>
       <Card title={mTitle}>
         <div role="group" aria-label="Movers" className="mb-2 flex gap-1 rounded-[12px] bg-[var(--surface-2)] p-1 sm:hidden">
@@ -203,7 +200,7 @@ const Scan = () => {
               className={`min-h-11 flex-1 rounded-[8px] text-[14px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${side === id ? 'bg-[var(--surface)] text-[var(--text)] shadow-sm' : 'text-[var(--text-muted)]'}`}>{label}</button>
           ))}
         </div>
-        <div className="sm:grid sm:grid-cols-2 sm:gap-4">
+        <div key={side} className="panel-in sm:grid sm:grid-cols-2 sm:gap-4">
           <div className={side === 'gainers' ? '' : 'hidden sm:block'}>
             <h3 className="hidden text-[13px] font-semibold text-[var(--gain)] sm:block">Gainers</h3>
             <MoverList rows={data.gainers || []} none={`No stock is up ${closed() ? 'in the last session' : 'today'}.`} />
@@ -240,8 +237,11 @@ const Today = () => {
   const { user } = useAuth(); // events come from the signed-in /today backdrop
   const [{ data, error }, retry] = useSection(loadIndices, { liveMs: 60_000 });
   const nifty = (data || []).find((i) => i.symbol === '^NSEI'); // no row (feed gap): no Hero
+  // The one status line for the page; it replaces the per-card freshness lines.
+  const status = asOf(Math.max(0, ...(data || []).map((r) => (typeof r.at === 'number' ? r.at : 0))) || null);
   return (
     <div className="space-y-3">
+      {status && <p className={`text-[13px] ${status.stale ? 'text-[var(--warn)]' : 'text-[var(--text-muted)]'}`}>{status.text}</p>}
       {nifty && <Hero to={indexPath('^NSEI')} label="NIFTY 50" value={nifty.value} format={points} privateValue={false}
         change={<DeltaChip value={nifty.change} pct={nifty.percent} format={points} privateValue={false} />} />}
       <Story />

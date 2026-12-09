@@ -18,6 +18,7 @@ import { px } from '../ideas/levels';
 import NewsChip from '../common/NewsChip';
 import useSymbolNews from '../../hooks/useSymbolNews';
 import StockIcon from '../ui/StockIcon';
+import { saveFailed } from '../../utils/notify.js';
 
 const Panel = ({ children, className = '' }) => (
   <section className={`rounded-[20px] border border-[var(--border)] bg-[var(--surface)] ${className}`}>{children}</section>
@@ -115,7 +116,10 @@ const Watchlist = () => {
     setAddError(null);
     if ((rows || []).some((r) => bareSymbol(r.symbol).toUpperCase() === bareSymbol(symbol).toUpperCase())) return;
     api.post(endpoints.watchlist.add(symbol)).then(load)
-      .catch((err) => setAddError(err?.response?.data?.detail || `Could not add ${bareSymbol(symbol)}.`));
+      .catch((err) => {
+        setAddError(err?.response?.data?.detail || `Could not add ${bareSymbol(symbol)}.`);
+        saveFailed('your watchlist');
+      });
   };
 
   const remove = async (event, symbol) => {
@@ -128,6 +132,7 @@ const Watchlist = () => {
     } catch {
       // Put back only this row: another removal may have succeeded meanwhile.
       setRows((list) => (list.some((item) => item.symbol === symbol) ? list : [...list.slice(0, at), gone, ...list.slice(at)]));
+      saveFailed('your watchlist');
     }
   };
 
