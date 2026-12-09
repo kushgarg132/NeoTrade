@@ -17,6 +17,8 @@ import api, { endpoints } from '../utils/api';
 import { bareSymbol } from '../utils/formatters';
 import { inr, pct, tone } from '../components/ui/format';
 import { stockPath } from '../utils/stocks';
+import { roundTripPath } from '../utils/routes';
+import { notify } from '../utils/notify.js';
 import { shiftWeek, weekRange } from '../utils/weekly';
 import { shareWeek } from '../utils/shareCard';
 import { newsTrust } from '../utils/newsTrust';
@@ -75,7 +77,9 @@ const ShareWeek = ({ week, you }) => {
   const [failed, setFailed] = useState(false);
   const share = () => {
     setFailed(false);
-    shareWeek(week, weekRange(week), you).catch(() => setFailed(true));
+    shareWeek(week, weekRange(week), you)
+      .then((how) => how === 'saved' && notify('Saved the image.'))
+      .catch(() => setFailed(true));
   };
   return (
     <div className="mt-3">
@@ -145,7 +149,7 @@ const WeeklyReport = () => {
                       <div className="text-[13px] font-semibold text-[var(--text-muted)] mt-1">{label}</div>
                       <ul>
                         {list.map((x) => (
-                          <ListRow key={x.symbol} dense symbol={x.symbol} to={stockPath(x.symbol)} title={bareSymbol(x.symbol)} right={inr(x.pnl, { sign: true })} rightTone={tone(x.pnl)} />
+                          <ListRow key={x.symbol} dense symbol={x.symbol} to={x.id || x.trade_id ? roundTripPath(x.id || x.trade_id) : stockPath(x.symbol)} title={bareSymbol(x.symbol)} right={inr(x.pnl, { sign: true })} rightTone={tone(x.pnl)} />
                         ))}
                       </ul>
                     </div>

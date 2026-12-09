@@ -45,3 +45,7 @@ test('act link text uses accent-ink', () => {
 test('the ideas taken/skipped card is gone with the suggestions inbox', () => {
   assert.doesNotMatch(page, /title="Ideas"/);
 });
+
+test('share falls back to saving the image and says so', () => {
+  assert.match(readFileSync(new URL('./WeeklyReport.jsx', import.meta.url), 'utf8'), /Saved the image\./);
+});

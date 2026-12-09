@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Sheet, Ruling, Button } from '../settings/Panel';
+import { saveFailed } from '../../utils/notify.js';
 import api, { endpoints, getPreferences } from '../../utils/api';
 import { Row, NumberField, Toggle, Segmented } from '../settings/Fields';
 import { formatCurrency } from '../../utils/formatters';
@@ -40,6 +41,7 @@ const GuardrailsSheet = () => {
     setNote(null);
     return save({ [key]: value }).catch((err) => {
       setNote(err?.response?.data?.detail || 'That value was not saved.');
+      saveFailed('that guardrail');
       restore();
     });
   };
@@ -84,7 +86,7 @@ const GuardrailsSheet = () => {
       </p>
 
       <Row label="Watch my broker" hint={`Checks every connected broker from ${t.monitor_open} to ${t.monitor_close} IST.`}>
-        <Toggle on={prefs.guardrails_enabled} label="Watch my broker" onClick={() => save({ guardrails_enabled: !prefs.guardrails_enabled })} />
+        <Toggle on={prefs.guardrails_enabled} label="Watch my broker" onClick={() => save({ guardrails_enabled: !prefs.guardrails_enabled }).catch(() => saveFailed('that guardrail'))} />
       </Row>
 
       <Row
@@ -122,7 +124,10 @@ const GuardrailsSheet = () => {
               className="min-h-11 px-3 rounded-[12px] border border-[var(--loss)]"
               onClick={() => {
                 setConfirmOff(false);
-                save({ daily_loss_limit: 0 }).catch((err) => setNote(err?.response?.data?.detail || 'That value was not saved.'));
+                save({ daily_loss_limit: 0 }).catch((err) => {
+                  setNote(err?.response?.data?.detail || 'That value was not saved.');
+                  saveFailed('that guardrail');
+                });
               }}
             >
               Turn off
@@ -173,7 +178,7 @@ const GuardrailsSheet = () => {
         label="Warn on unhedged option selling"
         hint="Alert when you sell an option with no bought option on the same underlying open to cap the loss. A sold option's loss has no fixed limit."
       >
-        <Toggle on={prefs.warn_naked_options} label="Warn on unhedged option selling" onClick={() => save({ warn_naked_options: !prefs.warn_naked_options })} />
+        <Toggle on={prefs.warn_naked_options} label="Warn on unhedged option selling" onClick={() => save({ warn_naked_options: !prefs.warn_naked_options }).catch(() => saveFailed('that guardrail'))} />
       </Row>
     </Sheet>
     </>

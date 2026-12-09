@@ -64,3 +64,14 @@ test('profile: photo in the header, one tap to /profile', () => {
   assert.match(home, /<Avatar src=\{user\?\.picture\}/);
   assert.doesNotMatch(app, /path="\/settings\/profile"/);
 });
+
+test('settings saves that fail say so', () => {
+  for (const f of ['settings/Notifications', 'system/LivePanels', 'settings/PortfolioReview']) {
+    assert.match(read(`../components/${f}.jsx`), /saveFailed\(/, f);
+  }
+  assert.match(read('../components/journal/GuardrailsSheet.jsx'), /saveFailed\('that guardrail'\)/);
+});
+
+test('NewsAccuracy thin rows use muted text, not opacity', () => {
+  assert.doesNotMatch(read('./NewsAccuracy.jsx'), /opacity-50/);
+});

@@ -3,6 +3,7 @@ import Card from '../ui/Card';
 import ErrorLine from '../ui/ErrorLine';
 import Skeleton from '../ui/Skeleton';
 import { Button } from '../common/Button';
+import { saveFailed } from '../../utils/notify.js';
 import api, { endpoints } from '../../utils/api';
 import { formatDateTime, formatQuantity, formatTimeAgo } from '../../utils/formatters';
 
@@ -22,7 +23,7 @@ const FeatureSwitch = ({ feature, on: initial, save = (enabled) => api.post(endp
       await save(!on);
       setOn(!on);
     } catch {
-      /* unchanged: the label still says what is true */
+      saveFailed('the AI switch'); // unchanged: the label still says what is true
     } finally {
       setBusy(false);
     }
