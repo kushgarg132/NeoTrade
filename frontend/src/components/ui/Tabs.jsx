@@ -1,5 +1,6 @@
 import React, { useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useSlidePill, pillStyle } from '../../utils/useSlidePill';
 
 /** Arrow keys, Home and End move between tabs (WAI-ARIA tabs, selection follows focus); only the chosen tab is in the Tab order. */
 const onKeys = (e, tabs, value, onChange) => {
@@ -13,32 +14,43 @@ const onKeys = (e, tabs, value, onChange) => {
 };
 
 /** Segmented, scrollable tab strip (`wrap`: wraps to rows instead of scrolling). `tabs: [{id, label, badge?}]`. */
-const Tabs = ({ tabs, value, onChange, label = 'Tabs', wrap = false }) => (
-  <div role="tablist" aria-label={label} onKeyDown={(e) => onKeys(e, tabs, value, onChange)} className={`flex gap-1 rounded-[12px] bg-[var(--surface-2)] p-1 ${wrap ? 'flex-wrap' : 'overflow-x-auto'}`}>
-    {tabs.map((t) => {
-      const on = t.id === value;
-      return (
-        <button
-          key={t.id}
-          type="button"
-          role="tab"
-          aria-selected={on}
-          tabIndex={on ? 0 : -1}
-          data-tab={t.id}
-          onClick={() => onChange(t.id)}
-          className={`${wrap ? 'basis-[22%]' : 'shrink-0'} flex-1 min-h-11 px-3 rounded-[8px] text-[14px] font-medium whitespace-nowrap inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
-            on ? 'bg-[var(--surface)] text-[var(--text)] fade-in' : 'text-[var(--text-muted)]'
-          }`}
-        >
-          {t.label}
-          {t.badge > 0 && (
-            <span className="min-w-5 px-1 rounded-full bg-[var(--accent)] text-[var(--accent-ink)] text-[12px] leading-5 text-center tabular-nums">
-              {t.badge}
-            </span>
-          )}
-        </button>
-      );
-    })}
+const Tabs = ({ tabs, value, onChange, label = 'Tabs', wrap = false }) => {
+  const [ref, box] = useSlidePill('[aria-selected="true"]', `${value}|${tabs.length}`);
+  return (
+    <div ref={ref} role="tablist" aria-label={label} onKeyDown={(e) => onKeys(e, tabs, value, onChange)} className={`relative flex gap-1 rounded-[12px] bg-[var(--surface-2)] p-1 ${wrap ? 'flex-wrap' : 'overflow-x-auto'}`}>
+      <span aria-hidden="true" className="absolute left-0 top-0 rounded-[8px] bg-[var(--surface)] pointer-events-none" style={pillStyle(box)} />
+      {tabs.map((t) => {
+        const on = t.id === value;
+        return (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={on}
+            tabIndex={on ? 0 : -1}
+            data-tab={t.id}
+            onClick={() => onChange(t.id)}
+            className={`relative ${wrap ? 'basis-[22%]' : 'shrink-0'} flex-1 min-h-11 px-3 rounded-[8px] text-[14px] font-medium whitespace-nowrap inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
+              on ? 'text-[var(--text)]' : 'text-[var(--text-muted)]'
+            }`}
+          >
+            {t.label}
+            {t.badge > 0 && (
+              <span className="min-w-5 px-1 rounded-full bg-[var(--accent)] text-[var(--accent-ink)] text-[12px] leading-5 text-center tabular-nums">
+                {t.badge}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+};
+
+/** Tab body: remounts on tab change and fades/rises in. */
+export const TabPanel = ({ id, children }) => (
+  <div key={id} role="tabpanel" className="panel-in">
+    {children}
   </div>
 );
 

@@ -54,3 +54,15 @@ test('HeroRow uses Hero and DeltaChip and keeps the NIFTY gap and meta lines', (
   assert.match(row, /vsNifty\(headline\.day_change_pct, idx\)/); // the gap in words (utils/home.js::vsNifty)
   assert.match(row, /meta\.text/);
 });
+
+test('Task 7: Tabs panel + sliding pill, chip toggle pref, Segmented slides', () => {
+  const tabs = src('./Tabs.jsx');
+  assert.match(tabs, /export const TabPanel/);
+  assert.match(tabs, /role="tabpanel"/);
+  assert.match(src('../../utils/useSlidePill.js'), /translateX/);
+  assert.doesNotMatch(src('../../utils/useSlidePill.js'), /width var/);
+  assert.match(chip, /nt_delta/);
+  const fields = src('../settings/Fields.jsx');
+  assert.match(fields.slice(fields.indexOf('export const Segmented')), /useSlidePill/);
+  assert.match(fields, /translateX/);
+});
