@@ -1,7 +1,7 @@
 ---
 page: frontend
 covers: [frontend/src/**, frontend/package.json, frontend/vite.config.*, frontend/index.html]
-verified_at: bf92b06e
+verified_at: 546edba6
 ---
 # Frontend (React 19 + Vite SPA)
 
@@ -288,7 +288,7 @@ Run: `cd frontend && npm test` (fast, no deps) and `cd frontend && npm ci && npm
 Spec `docs/superpowers/specs/2026-12-09-full-ui-redesign-design.md`; motion tokens and classes are in `DESIGN.md` and `src/index.css`.
 
 - **Primitives**: `ui/Sheet` (+ `.bottom-sheet`, drag via `utils/sheetDrag.js`) is the one sheet; `utils/notify.js` (`notify`, `saveFailed(what)`) feeds `ui/Toaster` (max 3); `utils/useLoad.js::useLoad` (10 s timeout) keeps the last good data when a refresh fails and pairs with `ui/StillLoading`; `utils/prefs.js` (`getPref`/`setPref`/`usePref`, localStorage keys `nt_delta` inr|pct, `nt_range` 1M|6M|1Y|All); `utils/useFlash.js`, `utils/useSlidePill.js` (tab pill), `utils/navDirection.js` (`markNav`, popstate marks back). `ui/ListRow` has an `aside` slot, `ui/DeltaChip` a `toggle` (inr/pct). `ui/Toaster` is a top-layer popover, so toasts show above a modal Sheet.
-- **Never clip a name or number**: symbols, company names, figures and row detail lines wrap (`break-words [overflow-wrap:anywhere]`), never `truncate`; `ui/ListRow` is `flex-wrap` with a `min-w-[8rem]` left column, so on a narrow phone the right value drops under the title instead of squeezing it. Long headlines and free-text notes use `line-clamp-2`. `truncate` stays only on chrome (SideRail/Profile user name, ChatWidget, SmartSearch, OrderTicket title). `utils/routes.js::ideaPath`.
+- **Never clip a name or number**: symbols, company names, figures and row detail lines wrap (`break-words [overflow-wrap:anywhere]`), never `truncate`; `ui/ListRow` is `flex-wrap` with a `min-w-[8rem]` left column, so on a narrow phone the right value drops under the title instead of squeezing it. Long headlines and free-text notes use `line-clamp-2`. Portfolio Holdings stock rows have their own three-line layout (`money/HoldingsTab.jsx`: logo+symbol+value+⋯ / weight·qty@avg + P&L chip / verdict pill + why at full width); AI Holdings rows carry the strategy pill on the detail line. `truncate` stays only on chrome (SideRail/Profile user name, ChatWidget, SmartSearch, OrderTicket title). `utils/routes.js::ideaPath`.
 - **Search**: `utils/pages.js` (`PAGES`, `matchPages(q, isAdmin)`) gives `SmartSearch` a Pages group; Cmd/Ctrl+K and `/` dispatch the `search:open` window event, which `Header` handles (focus the search, or open the phone one). The 404 page has a Search button.
 - **Desktop shell**: content left-aligned in a 1120 px column, sticky `SideRail`, `Header` has an "Ask NeoTrade" button (event `margin-note:toggle`); the old corner chat pill is gone.
 - **Pages**: Today has a Your account / AI account switch (`home/HeroRow`); Portfolio hero with a scrub and a holdings actions sheet; Journal and Tax as rows; Stock remembers its chart range and credits TradingView as text; AI plan rows open their trades; Ideas history as rows; Market status line and chips; Settings and Lab toast `saveFailed`. `dashboard/TradeLedger.jsx` was deleted.
