@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { inr, inrPaise, pct, tone, compactInr, points } from './format.js';
+import { inr, inrPaise, pct, tone, compactInr, points, productLabel } from './format.js';
 
 test('inr groups the Indian way', () => {
   assert.equal(inr(409205), '₹4,09,205');
@@ -37,4 +37,13 @@ test('inrPaise: a share price move to the paise, signed', () => {
   assert.equal(inrPaise(-1234.5, { sign: true }), '-₹1,234.50');
   assert.equal(inrPaise(0, { sign: true }), '₹0.00');
   assert.equal(inrPaise(null), '—');
+});
+
+test('productLabel names broker products', () => {
+  assert.equal(productLabel('CNC'), 'Delivery');
+  assert.equal(productLabel('MIS'), 'Intraday');
+  assert.equal(productLabel('NRML'), 'Carry forward');
+  assert.equal(productLabel('MTF'), 'Margin (MTF)');
+  assert.equal(productLabel('XYZ'), 'XYZ');
+  assert.equal(productLabel(null), '');
 });
