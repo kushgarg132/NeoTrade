@@ -159,7 +159,7 @@ const MirrorCard = ({ mirror }) => {
 };
 
 
-/** Orders a live strategy placed. A live trade's id is the ledger's, not a journal round trip's, so a row opens a round trip only when the data carries a journal id. */
+/** Orders a live strategy placed. A row opens its journal round trip when the API links one (round_trip_id), else the stock page. */
 const OrdersCard = ({ trades }) => {
   const [tab, setTab] = useState('OPEN');
   const rows = trades.filter((t) => t.status === tab);
@@ -180,7 +180,7 @@ const OrdersCard = ({ trades }) => {
               <li key={t.id}>
                 <ListRow
                   symbol={t.symbol} title={t.symbol}
-                  to={stockPath(t.symbol)}
+                  to={t.round_trip_id ? roundTripPath(t.round_trip_id) : stockPath(t.symbol)}
                   sub={`${product} · ${tab === 'OPEN' ? `${t.side} ${formatQuantity(t.quantity)} @ ${inr(t.entry_price)}` : `${inr(t.entry_price)} to ${inr(t.exit_price)}`}`}
                   right={value ? inr(value, { sign: tab === 'CLOSED' }) : undefined}
                   rightTone={tab === 'CLOSED' ? tone(value) : 'neutral'}

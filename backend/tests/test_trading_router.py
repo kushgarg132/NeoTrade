@@ -253,3 +253,22 @@ def test_search_instruments_no_matches_returns_empty_list(instruments_client):
     resp = instruments_client.get("/api/v1/trading/instruments", params={"q": "NOSUCHSYMBOL"})
     assert resp.status_code == 200
     assert resp.json() == []
+
+
+def test_live_trade_carries_its_journal_round_trip_id(client, ledger):
+    db, t0 = ledger.trades.database, datetime(2026, 10, 1, 5, 0, tzinfo=timezone.utc)
+    _seed_trades(ledger,
+                 {"user_id": "u1:mine", "id": "a", "venue": "live", "entry_at": t0},
+                 {"user_id": "u1:mine", "id": "b", "venue": "live", "entry_at": t0 + timedelta(days=1)},
+                 {"user_id": "u1:mine", "id": "p", "venue": "paper"})
+    ledger.user_id = "u1:mine"
+    asyncio.run(db["paper_fills"].insert_one(
+        {"user_id": "u1:mine", "venue": "live", "symbol": "SBIN", "timestamp": t0, "order_id": "o1"}))
+    asyncio.run(db["live_orders"].insert_many([
+        {"_id": "o1", "user_id": "u1", "broker_order_id": "B1"},
+        {"_id": "o9", "user_id": "u2", "broker_order_id": "B1"}]))
+    fill = lambda i, side, qty: {"_id": f"u1:upstox:{i}", "user_id": "u1", "broker": "upstox", "exchange": "NSE", "symbol": "SBIN",
+                                 "side": side, "quantity": qty, "price": 100.0, "traded_at": t0 + timedelta(hours=i), "order_id": f"B{i}"}
+    asyncio.run(db["journal_trades"].insert_many([fill(1, "BUY", 5), fill(2, "SELL", 5)]))
+    rows = {t["id"]: t["round_trip_id"] for t in client.get("/api/v1/trading/trades").json()}
+    assert rows == {"a": "u1:upstox:1", "b": None, "p": None}

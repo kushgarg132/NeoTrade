@@ -17,6 +17,7 @@ import api, { endpoints } from '../utils/api';
 import { bareSymbol } from '../utils/formatters';
 import { inr, pct, tone } from '../components/ui/format';
 import { stockPath } from '../utils/stocks';
+import { roundTripPath } from '../utils/routes';
 import { notify } from '../utils/notify.js';
 import { shiftWeek, weekRange } from '../utils/weekly';
 import { shareWeek } from '../utils/shareCard';
@@ -148,7 +149,7 @@ const WeeklyReport = () => {
                       <div className="text-[13px] font-semibold text-[var(--text-muted)] mt-1">{label}</div>
                       <ul>
                         {list.map((x) => (
-                          <ListRow key={x.symbol} dense symbol={x.symbol} to={stockPath(x.symbol)} title={bareSymbol(x.symbol)} right={inr(x.pnl, { sign: true })} rightTone={tone(x.pnl)} />
+                          <ListRow key={x.symbol} dense symbol={x.symbol} to={x.round_trip_id ? roundTripPath(x.round_trip_id) : stockPath(x.symbol)} title={bareSymbol(x.symbol)} right={inr(x.pnl, { sign: true })} rightTone={tone(x.pnl)} />
                         ))}
                       </ul>
                     </div>

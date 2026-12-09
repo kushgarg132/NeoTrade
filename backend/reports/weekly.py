@@ -80,9 +80,13 @@ async def _journal(db, user_id: str, roles: dict, start, end) -> tuple[dict, lis
 
 def _extremes(closed: list[dict]) -> tuple[list[dict], list[dict]]:
     by_symbol: dict[str, float] = {}
+    trips: dict[str, list[str]] = {}
     for t in closed:
         by_symbol[t["symbol"]] = by_symbol.get(t["symbol"], 0.0) + t["pnl"]
-    rows = [{"symbol": s, "pnl": round(p, 2)} for s, p in by_symbol.items()]
+        trips.setdefault(t["symbol"], []).append(t["id"])
+    # round_trip_id only when the row is one trade; a stock closed several times has no single page.
+    rows = [{"symbol": s, "pnl": round(p, 2), "round_trip_id": trips[s][0] if len(trips[s]) == 1 else None}
+            for s, p in by_symbol.items()]
     best = sorted((r for r in rows if r["pnl"] > 0), key=lambda r: -r["pnl"])[:3]
     worst = sorted((r for r in rows if r["pnl"] < 0), key=lambda r: r["pnl"])[:3]
     return best, worst

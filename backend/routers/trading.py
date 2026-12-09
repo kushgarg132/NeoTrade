@@ -16,6 +16,7 @@ from backend.auth.models import User
 from backend.core.models import Venue
 from backend.database import db
 from backend.engine.persistence import LedgerStore, mine_book
+from backend.journal.links import attach_round_trip_ids
 from backend.engine.portfolio import Portfolio
 from backend.engine.session import IST
 from backend.marks import mark_prices
@@ -85,8 +86,11 @@ async def get_trades(
     """Round trips, not executions: `status=OPEN` is what the Active tab
     shows, `CLOSED` the Completed one. `venue` picks the paper or live book;
     omitted, both. `mode` narrows to the intraday or long-term engine;
-    `strategy` to one strategy's trades."""
-    return await ledger.get_trades(status=status, limit=limit, venue=venue, mode=mode, strategy=strategy)
+    `strategy` to one strategy's trades. Each row carries `round_trip_id`, the journal
+    round trip it is (live trades only; None when no broker fill links to it)."""
+    rows = await ledger.get_trades(status=status, limit=limit, venue=venue, mode=mode, strategy=strategy)
+    await attach_round_trip_ids(ledger.trades.database, ledger.user_id, rows)
+    return rows
 
 
 @router.get("/trades/{trade_id}")
