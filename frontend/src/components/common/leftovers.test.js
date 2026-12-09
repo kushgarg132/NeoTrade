@@ -24,7 +24,7 @@ test('layout toast is a plain bordered card', () => {
 test('chat launcher keeps its border; truncation survives', () => {
   assert.match(chat, /border border-\[var\(--border\)\]/);
   assert.match(chat, /truncate/);
-  assert.match(chip, /truncate/);
+  assert.match(chip, /line-clamp-2/);
 });
 
 test('chat lives once in App (guests get the sign-in card in it), not per page, and cancels its stream on unmount', () => {

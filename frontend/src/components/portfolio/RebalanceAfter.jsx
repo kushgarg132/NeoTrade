@@ -46,7 +46,7 @@ const RebalanceAfter = ({ after }) => {
           {after.sectors.map((s) => (
             <li key={s.sector}>
               <div className="flex items-baseline justify-between gap-3 mb-1">
-                <span className="text-sm truncate">{s.sector}</span>
+                <span className="text-sm break-words [overflow-wrap:anywhere]">{s.sector}</span>
                 <Change now={s.weight_now} after={s.weight_after} />
               </div>
               <Bars now={s.weight_now} after={s.weight_after} max={max} />
@@ -72,7 +72,7 @@ const RebalanceAfter = ({ after }) => {
                     <span className="rounded-full px-1.5 text-[12px] font-semibold bg-[var(--surface-2)] text-[var(--text-muted)]">{r.kind === 'STOCK' ? 'Stock' : r.kind}</span>
                     {t && <span className={cn('text-[12px] font-semibold', t[1])}>{t[0]}</span>}
                   </div>
-                  {r.sector && <div className="doc-meta normal-case truncate">{r.sector}</div>}
+                  {r.sector && <div className="doc-meta normal-case break-words [overflow-wrap:anywhere]">{r.sector}</div>}
                 </div>
                 <Change now={r.weight_now} after={r.weight_after} />
               </li>

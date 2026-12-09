@@ -219,7 +219,7 @@ const IdeaDetail = () => {
 
   return (
     <Layout>
-      <PageHeader title={idea ? <span className="flex min-w-0 items-center gap-2.5"><StockIcon symbol={idea.symbol} className="size-8 rounded-[8px] p-0.5" /><span className="truncate">{bareSymbol(idea.symbol)}</span></span> : 'Idea'} back="/ideas"
+      <PageHeader title={idea ? <span className="flex min-w-0 items-center gap-2.5"><StockIcon symbol={idea.symbol} className="size-8 rounded-[8px] p-0.5" /><span className="break-words [overflow-wrap:anywhere]">{bareSymbol(idea.symbol)}</span></span> : 'Idea'} back="/ideas"
         right={idea && <Link to={stockPath(idea.symbol)} className="inline-flex items-center min-h-11 px-2 text-[14px] font-semibold text-[var(--accent)]">View stock</Link>} />
       {body}
     </Layout>

@@ -47,7 +47,7 @@ const Row = ({ idea, news, results, index }) => {
         <StockIcon symbol={idea.symbol} className="size-8" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <Link to={stockPath(idea.symbol)} className={`pointer-events-auto inline-flex items-center min-h-11 min-w-0 truncate text-[15px] font-bold text-[var(--text)] underline-offset-4 hover:underline rounded-[6px] ${ring}`}>{bareSymbol(idea.symbol)}</Link>
+            <Link to={stockPath(idea.symbol)} className={`pointer-events-auto inline-flex items-center min-h-11 min-w-0 break-words [overflow-wrap:anywhere] text-[15px] font-bold text-[var(--text)] underline-offset-4 hover:underline rounded-[6px] ${ring}`}>{bareSymbol(idea.symbol)}</Link>
             {GRADES[idea.grade] && <span className="pointer-events-auto inline-flex min-h-11 min-w-11 items-center justify-center -mx-2"><GradeTile grade={idea.grade} small /></span>}
             {idea.side !== 'BUY' && <span className="text-[12px] font-bold uppercase tracking-[0.04em] text-[var(--loss)]">{idea.side}</span>}
             <span className={`ml-auto shrink-0 text-[15px] font-bold tabular-nums ${move != null && !broken ? toneText(tone(move)) : 'text-[var(--text-muted)]'}`}>

@@ -22,7 +22,7 @@ const LOTS_SHOWN = 2; // more fold under "All N lots"
 const Stat = ({ label, value, valueClass = '' }) => (
   <div className="min-w-0">
     <div className="text-[13px] text-[var(--text-muted)]">{label}</div>
-    <div className={`private text-[15px] font-semibold tabular-nums truncate ${valueClass}`}>{value}</div>
+    <div className={`private text-[15px] font-semibold tabular-nums break-words [overflow-wrap:anywhere] ${valueClass}`}>{value}</div>
   </div>
 );
 

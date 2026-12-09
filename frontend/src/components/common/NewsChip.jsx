@@ -14,7 +14,7 @@ const NewsChip = ({ entry, className, link = true }) => {
   if (!entry) return null;
   return (
     <span className={cn('block text-[13px] text-[var(--text-muted)] max-w-[22rem]', className)}>
-      <span className="block truncate" title={entry.headline || undefined}>
+      <span className="block line-clamp-2" title={entry.headline || undefined}>
         <span className={cn('field-label mr-1', TONE[tone(entry)] || TONE.flat)}>{chipLabel(entry)}</span>
         {entry.headline && (link ? (
           <NewsLink id={entry.id} url={entry.url} onClick={(e) => e.stopPropagation()} className="hover:underline">{entry.headline}</NewsLink>

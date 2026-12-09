@@ -53,7 +53,7 @@ const NeedsYou = ({ need, isAdmin, onDone }) => {
               {!stamp && !s.symbol && <span aria-hidden="true" className={`w-2 h-2 shrink-0 rounded-full ${DOT[lead.kind] || 'bg-[var(--warn)]'}`} />}
               {s.symbol && <StockIcon symbol={s.symbol} className="size-8" />}
               <Link to={s.symbol ? stockPath(s.symbol) : all} className="min-w-0 flex-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-[8px]">
-                <div className="text-[15px] font-bold text-[var(--text)] truncate">{bareSymbol(s.symbol) || lead.title}</div>
+                <div className="text-[15px] font-bold text-[var(--text)] break-words [overflow-wrap:anywhere]">{bareSymbol(s.symbol) || lead.title}</div>
                 <div className="text-[13px] text-[var(--text-muted)] line-clamp-2">
                   {signalText(lead).text}{s.items.length > 1 ? ` · +${s.items.length - 1} more` : ''}
                 </div>

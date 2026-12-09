@@ -32,7 +32,7 @@ const Records = ({ records, onRetry }) => (records === null ? <Skeleton rows={3}
       return (
         <div key={x.id} className="flex items-center gap-3 min-h-9 py-1 text-[14px] border-b border-[var(--border)] last:border-b-0">
           <span className="font-mono text-[12px] text-[var(--text-muted)] w-[5.5rem] shrink-0">{String(x.decided_at).slice(0, 10)}</span>
-          <span className="flex-1 min-w-0 truncate font-medium">{x.symbol} <span className="text-[12px] text-[var(--text-muted)]">{x.side}</span></span>
+          <span className="flex-1 min-w-0 break-words [overflow-wrap:anywhere] font-medium">{x.symbol} <span className="text-[12px] text-[var(--text-muted)]">{x.side}</span></span>
           <span className={`figure-md tabular-nums ${toneText(tone(net))}`}>{o ? (o.void ? 'void' : sp(o.net)) : 'pending'}</span>
           <span className="w-20 text-right text-[12px] text-[var(--text-muted)] tabular-nums">{o && !o.void ? `NIFTY ${sp(o.nifty)}` : ''}</span>
         </div>
@@ -87,7 +87,7 @@ const LabForward = () => {
                 <button type="button" onClick={() => pick(r)} aria-expanded={isOpen}
                         className="w-full min-h-14 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-[15px] font-medium text-[var(--text)] truncate">{r.name}</span>
+                    <span className="text-[15px] font-medium text-[var(--text)] break-words [overflow-wrap:anywhere]">{r.name}</span>
                     <span className="text-[12px] text-[var(--text-muted)]">{r.source}</span>
                     <span className="ml-auto flex items-center gap-1 shrink-0">
                       {r.disagrees && <Badge kind="alert">Disagrees</Badge>}

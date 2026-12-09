@@ -361,14 +361,14 @@ const JournalTab = ({ onImport }) => {
                   <Link key={t.id} to={roundTripPath(t.id)} className="flex w-full items-center gap-3 min-h-14 py-2 text-left border-b border-[var(--border)] last:border-b-0 hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]">
                     <StockIcon symbol={t.symbol} className="size-8" />
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[15px] font-medium text-[var(--text)] truncate">
+                      <span className="block text-[15px] font-medium text-[var(--text)] break-words [overflow-wrap:anywhere]">
                         {t.symbol} <span className="text-[13px] font-normal text-[var(--text-muted)]">{t.direction === 'SHORT' ? 'Short' : 'Long'}{t.kind && t.kind !== 'STOCK' ? ` · ${t.kind === 'FUTURE' ? 'FUT' : t.kind}` : ''}</span>
                       </span>
-                      <span className="block text-[13px] text-[var(--text-muted)] truncate tabular-nums">
+                      <span className="block text-[13px] text-[var(--text-muted)] break-words [overflow-wrap:anywhere] tabular-nums">
                         {formatQuantity(t.quantity)} · {inr(t.entry_price)} to {t.exit_price === null ? 'open' : inr(t.exit_price)}
                         {t.tags?.length > 0 && ` · ${t.tags.join(' · ')}`}
                       </span>
-                      {t.note && <span className="block text-[13px] text-[var(--text-muted)] truncate">{t.note}</span>}
+                      {t.note && <span className="block text-[13px] text-[var(--text-muted)] break-words [overflow-wrap:anywhere]">{t.note}</span>}
                       <NewsChips trip={t} />
                     </span>
                     <span className={`figure-md shrink-0 text-[15px] tabular-nums ${toneText(tone(t.pnl))}`}>{inr(t.pnl, { sign: true })}</span>

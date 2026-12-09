@@ -27,7 +27,7 @@ const HoldingRow = ({ position: p, trade, planHolding, nextRebalance }) => {
       <ListRow
         to={trade ? aiTradePath(trade.id) : stockPath(p.symbol)}
         title={<span className="flex items-center gap-2 min-w-0">
-          <span className="truncate">{p.symbol}</span>
+          <span className="break-words [overflow-wrap:anywhere]">{p.symbol}</span>
           {trade?.strategy && <span className="shrink-0 rounded-full bg-[var(--surface-2)] px-2 text-[12px] font-medium text-[var(--text-muted)]">{strategyName(trade.strategy)}</span>}
         </span>}
         symbol={p.symbol}

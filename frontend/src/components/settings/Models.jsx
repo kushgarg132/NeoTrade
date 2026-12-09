@@ -65,7 +65,7 @@ const ModelChooser = ({ catalog, models, onPick, onClose }) => {
         <button type="button" onClick={back} className="text-[13px] font-medium text-[var(--text-muted)] text-[var(--accent)] hover:underline min-h-8">
           ‹ {step === 'family' ? 'Close' : 'Back'}
         </button>
-        <span className="text-[13px] text-[var(--text-muted)] truncate">
+        <span className="text-[13px] text-[var(--text-muted)] break-words [overflow-wrap:anywhere]">
           {step === 'search' ? 'All models' : crumb || 'Choose a family'}
         </span>
         {step !== 'search' ? (
@@ -102,10 +102,10 @@ const ModelChooser = ({ catalog, models, onPick, onClose }) => {
               {group.models.map((model) => (
                 <button key={model.id} type="button" className={STEP_BUTTON} onClick={() => onPick(model.id)}>
                   <span className="min-w-0">
-                    <span className="text-sm block truncate">
+                    <span className="text-sm block break-words [overflow-wrap:anywhere]">
                       {model.version ? model.variant || 'standard' : model.label}
                     </span>
-                    <span className="text-[13px] text-[var(--text-muted)] block truncate">{model.id}</span>
+                    <span className="text-[13px] text-[var(--text-muted)] block break-words [overflow-wrap:anywhere]">{model.id}</span>
                   </span>
                   <span className="text-[13px] text-[var(--text-muted)] shrink-0">{model.provider}</span>
                 </button>
@@ -130,7 +130,7 @@ const ModelChooser = ({ catalog, models, onPick, onClose }) => {
             ) : (
               filtered.map((model) => (
                 <button key={model.id} type="button" className={STEP_BUTTON} onClick={() => onPick(model.id)}>
-                  <span className="figure-md truncate">{model.id}</span>
+                  <span className="figure-md break-words [overflow-wrap:anywhere]">{model.id}</span>
                 </button>
               ))
             )}
@@ -190,7 +190,7 @@ const ModelRow = ({ label, hint, value, fallback, models, catalog, onSave, clear
         className="w-full py-3 min-h-11 flex items-center gap-3 border-b border-[var(--border)] last:border-b-0 text-left hover:bg-[var(--surface-2)] transition-colors"
       >
         <span className="text-[13px] font-medium text-[var(--text-muted)] text-[var(--text)] w-20 shrink-0">{label}</span>
-        <span className={cn('flex-1 min-w-0 truncate text-sm', selected ? 'figure-md' : 'text-[var(--text-muted)]')}>
+        <span className={cn('flex-1 min-w-0 break-words [overflow-wrap:anywhere] text-sm', selected ? 'figure-md' : 'text-[var(--text-muted)]')}>
           {selected || (clearable ? `Fallback: ${fallback}` : 'No model')}
         </span>
         <ChevronDown className="w-4 h-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
@@ -213,7 +213,7 @@ const ModelRow = ({ label, hint, value, fallback, models, catalog, onSave, clear
       </div>
       <p className="text-[13px] text-[var(--text-muted)] mt-0.5">{hint}</p>
       <div className="mt-2 flex items-center justify-between gap-3 border-b border-[var(--border)] pb-2">
-        <span className={cn('min-w-0 truncate text-sm', selected ? 'figure-md' : 'text-[var(--text-muted)]')}>
+        <span className={cn('min-w-0 break-words [overflow-wrap:anywhere] text-sm', selected ? 'figure-md' : 'text-[var(--text-muted)]')}>
           {selected || (clearable ? `Uses fallback: ${fallback}` : 'No model')}
         </span>
         <button
@@ -568,7 +568,7 @@ const GeminiUsageSheet = () => {
             <ul className="mt-3">
               {usage.models.map((row) => (
                 <li key={row.model} className="flex justify-between gap-3 py-1 text-[13px]">
-                  <span className="truncate">{row.model}</span>
+                  <span className="break-words [overflow-wrap:anywhere]">{row.model}</span>
                   <span className="tabular-nums text-[var(--text-muted)]">{usd(row.cost_usd)}</span>
                 </li>
               ))}
