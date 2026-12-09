@@ -229,7 +229,7 @@ const OrderTicket = ({ symbol, side: initialSide = 'BUY', lastPrice, quantity: i
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="fade-in relative w-full sm:max-w-md rounded-t-[28px] sm:rounded-[28px] border border-[var(--border)] bg-[var(--surface)] px-5 pt-3 sm:pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] max-h-[92vh] overflow-y-auto"
+        className="sheet-pop relative w-full sm:max-w-md rounded-t-[28px] sm:rounded-[28px] border border-[var(--border)] bg-[var(--surface)] px-5 pt-3 sm:pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] max-h-[92vh] overflow-y-auto"
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border)] sm:hidden" aria-hidden="true" />
         <div className="flex items-start gap-3">
