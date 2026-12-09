@@ -3,10 +3,10 @@ import Term from '../components/ui/Term';
 import Layout from '../components/Layout';
 import PageHeader from '../components/ui/PageHeader';
 import Card from '../components/ui/Card';
-import Tabs, { useTabParam } from '../components/ui/Tabs';
+import Tabs, { TabPanel, useTabParam } from '../components/ui/Tabs';
 import Hero from '../components/ui/Hero';
 import DeltaChip from '../components/ui/DeltaChip';
-import Stat from '../components/ui/Stat';
+import StillLoading from '../components/ui/StillLoading';
 import ErrorLine from '../components/ui/ErrorLine';
 import Skeleton from '../components/ui/Skeleton';
 import Empty from '../components/ui/Empty';
@@ -14,6 +14,7 @@ import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
 import { Link } from 'react-router-dom';
 import { inr, pct, tone } from '../components/ui/format';
+import { toneText } from '../components/ui/tone';
 import OverviewTab from '../components/money/OverviewTab';
 import HoldingsTab from '../components/money/HoldingsTab';
 import TaxTab from '../components/money/TaxTab';
@@ -39,6 +40,8 @@ const Money = () => {
   const [tab, setTab] = useTabParam(IDS);
   const [overview, setOverview] = useState(null);
   const [error, setError] = useState(null);
+  const [slow, setSlow] = useState(false);
+  const [scrub, setScrub] = useState(null); // { date, value, label } while a finger/cursor is on the value curve
 
   const load = useCallback((fresh = false) =>
     api
@@ -46,6 +49,12 @@ const Money = () => {
       .then((res) => (setOverview(res.data), setError(null)))
       .catch((err) => setError(err?.response?.data?.detail || 'Could not load your account.')), []);
   useEffect(() => { load(); }, [load]);
+  // Past 10 s with nothing yet: say so calmly instead of an endless skeleton.
+  useEffect(() => {
+    if (overview || error) return undefined;
+    const t = setTimeout(() => setSlow(true), 10000);
+    return () => clearTimeout(t);
+  }, [overview, error]);
   // The hero is the live account value (the server's pulse is shared for 10 s).
   useLivePoll(() => load(true), LIVE_POLL_MS);
   useReconnect(load);
@@ -59,18 +68,17 @@ const Money = () => {
       <PageHeader title="Portfolio" />
       <div className="space-y-4">
         {h ? (
-          <Hero label="Your account" value={h.value}
-            action={!holdingsStale(h.holdings_as_of) && fresh && <span className={`text-[12px] tabular-nums ${fresh.stale ? 'text-[var(--warn)]' : 'text-[var(--text-muted)]'}`}>{fresh.text}</span>}
+          <Hero label="Your account" value={scrub ? scrub.value : h.value}
+            action={scrub ? <span className="text-[12px] tabular-nums text-[var(--text-muted)]">on {scrub.label}</span> : !holdingsStale(h.holdings_as_of) && fresh && <span className={`text-[12px] tabular-nums ${fresh.stale ? 'text-[var(--warn)]' : 'text-[var(--text-muted)]'}`}>{fresh.text}</span>}
             change={<DeltaChip value={h.day_change} pct={h.day_change_pct} suffix="today" />}>
             {holdingsStale(h.holdings_as_of) && (
               <div className="mt-3"><Badge kind="unproven">Stale · {formatDateTime(h.holdings_as_of)}</Badge></div>
             )}
-            <div className="grid grid-cols-2 gap-3 mt-4 border-t border-[var(--border)] pt-3">
-              <Stat label="Total P&L" value={inr(h.pnl, { sign: true })} delta={h.pnl_pct != null ? pct(h.pnl_pct / 100, { sign: true }) : '—'} tone={tone(h.pnl)} />
-              <Stat label={<Term id="xirr">Yearly (XIRR)</Term>} value={formatXirr(h.xirr)}
-                delta={xirrAhead == null ? `NIFTY ${formatXirr(h.nifty_xirr)}` : `${xirrAhead >= 0 ? 'Ahead of' : 'Behind'} NIFTY's ${formatXirr(h.nifty_xirr)}`}
-                tone={xirrAhead == null ? 'neutral' : tone(xirrAhead)} />
-            </div>
+            <p className="mt-4 border-t border-[var(--border)] pt-3 text-[13px] tabular-nums text-[var(--text-muted)]">
+              Total gain <span className={`private font-semibold ${toneText(tone(h.pnl))}`}>{inr(h.pnl, { sign: true })}</span>{' '}<span className="private">{h.pnl_pct != null ? pct(h.pnl_pct / 100, { sign: true }) : '—'}</span>
+              {' · '}<Term id="xirr">XIRR</Term> <span className={`font-semibold ${xirrAhead == null ? 'text-[var(--text)]' : toneText(tone(xirrAhead))}`}>{formatXirr(h.xirr)}</span>
+              {' · '}NIFTY XIRR <span className="font-semibold text-[var(--text)]">{formatXirr(h.nifty_xirr)}</span>
+            </p>
             <p className="text-[12px] text-[var(--text-muted)] mt-2">
               {holdingsStale(h.holdings_as_of)
                 ? 'Broker logged out: these figures are not live.'
@@ -82,7 +90,10 @@ const Money = () => {
             {error ? (
               <ErrorLine message={error} onRetry={load} />
             ) : !overview ? (
-              <Skeleton rows={3} />
+              <>
+                <Skeleton rows={3} />
+                {slow && <StillLoading onRetry={() => load(true)} />}
+              </>
             ) : (
               <Empty
                 title="Nothing here yet"
@@ -100,10 +111,12 @@ const Money = () => {
 
         <Tabs tabs={TABS} value={tab} onChange={setTab} label="Portfolio sections" />
 
-        {tab === 'overview' && <OverviewTab headline={h} overview={overview} />}
-        {tab === 'holdings' && <HoldingsTab />}
-        {tab === 'tax' && <TaxTab onImport={() => setTab('holdings')} />}
-        {tab === 'journal' && <JournalTab onImport={() => setTab('holdings')} />}
+        <TabPanel id={tab}>
+          {tab === 'overview' && <OverviewTab headline={h} overview={overview} onScrub={setScrub} />}
+          {tab === 'holdings' && <HoldingsTab />}
+          {tab === 'tax' && <TaxTab onImport={() => setTab('holdings')} />}
+          {tab === 'journal' && <JournalTab onImport={() => setTab('holdings')} />}
+        </TabPanel>
       </div>
     </Layout>
   );

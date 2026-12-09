@@ -33,3 +33,10 @@ test('accent-ink on Chip on-state; rule toggle untouched', () => {
   assert.match(holdings, /on \? `\$\{onCls\} text-\[var\(--accent-ink\)\]/);
   assert.ok(rebalance.includes('bg-[var(--text)] text-[var(--surface)]'));
 });
+
+test('holdings sheets, actions and scrub', () => {
+  assert.ok(!holdings.includes('fixed inset-0'));
+  for (const t of ['<Sheet', ': actions', 'Clear filter']) assert.ok(holdings.includes(t), t);
+  const chart = rd('./ValueChart.jsx');
+  for (const t of ['nt_range', 'onScrub']) assert.ok(chart.includes(t), t);
+});

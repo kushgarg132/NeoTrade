@@ -82,16 +82,11 @@ const Drivers = ({ drivers }) => {
 
 /** One sector's stocks, biggest first: logo, symbol (opens the stock), weight and value. */
 const SectorStocks = ({ rows }) => (
-  <ul className="fade-in mt-1 mb-1 rounded-[12px] bg-[var(--surface-2)] px-3">
+  <ul className="expand-in mt-1 mb-1 rounded-[12px] bg-[var(--surface-2)] px-3">
     {rows.map((h) => (
       <li key={h.isin || h.symbol}>
-        <Link to={stockPath(h.symbol)} className="tap flex items-center gap-2.5 min-h-11 py-1.5 border-b border-[var(--border)] last:border-b-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-[8px]">
-          <StockIcon symbol={h.symbol} className="size-6" />
-          <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[var(--text)]">{h.symbol}</span>
-          {h.weight_pct != null && <span className="private shrink-0 text-[13px] tabular-nums text-[var(--text-muted)]">{h.weight_pct.toFixed(1)}%</span>}
-          {h.value != null && <span className="private shrink-0 w-20 text-right text-[13px] font-semibold tabular-nums text-[var(--text)]">{inr(h.value)}</span>}
-          <ChevronRight className="w-4 h-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
-        </Link>
+        <ListRow to={stockPath(h.symbol)} symbol={h.symbol} title={h.symbol} sub={h.weight_pct != null ? `${h.weight_pct.toFixed(1)}%` : undefined}
+          right={h.value != null ? inr(h.value) : undefined} />
       </li>
     ))}
   </ul>
@@ -135,7 +130,7 @@ const Mix = ({ mix, holdings }) => {
                 <span className="truncate text-[var(--text)]">{x.sector}{rows.length > 0 && <span className="text-[var(--text-muted)]"> · {rows.length}</span>}</span>
                 <span className="h-1.5 rounded-full bg-[var(--surface-2)]" aria-hidden="true"><span className="block h-1.5 rounded-full bg-[var(--accent)]" style={{ width: `${(x.pct / max) * 100}%` }} /></span>
                 <span className="text-right tabular-nums text-[var(--text-muted)]">{Math.round(x.pct)}%</span>
-                {rows.length > 0 ? <ChevronDown className={`w-4 h-4 text-[var(--text-muted)] transition-transform ${on ? 'rotate-180' : ''}`} aria-hidden="true" /> : <span />}
+                {rows.length > 0 ? <ChevronDown className="chev w-4 h-4 text-[var(--text-muted)]" aria-hidden="true" /> : <span />}
               </>
             );
             const grid = 'grid w-full grid-cols-[minmax(0,10rem)_minmax(0,1fr)_2.5rem_1rem] items-center gap-3 text-left text-[13px]';
@@ -158,7 +153,7 @@ const Mix = ({ mix, holdings }) => {
 
 /** The AI review, then value vs NIFTY, what drove it, the mix and today's three biggest movers with a one-line why.
  *  `headline` and `overview` come from /mine/overview. */
-const OverviewTab = ({ headline, overview }) => {
+const OverviewTab = ({ headline, overview, onScrub }) => {
   const { snapshot, loading, error, reload } = useHoldings();
   const movers = useMemo(() => topMovers((snapshot?.holdings || []).filter((h) => h.kind !== 'MF'), 3), [snapshot]);
   const { news } = useSymbolNews(movers.map((m) => m.symbol));
@@ -169,7 +164,7 @@ const OverviewTab = ({ headline, overview }) => {
   return (
     <div className="space-y-4">
       <WhyMoved />
-      <ValueChart />
+      <ValueChart onScrub={onScrub} />
       <Drivers drivers={overview?.drivers} />
       <Mix mix={mixFrom(overview?.mix, snapshot)} holdings={snapshot?.holdings} />
 

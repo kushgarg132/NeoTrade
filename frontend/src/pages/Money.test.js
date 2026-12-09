@@ -22,7 +22,7 @@ test('holdings with no rows also offers both actions', () => {
 
 test('stale holdings show a warning badge above the figure', () => {
   const stale = page.indexOf('holdingsStale(');
-  assert.ok(stale > 0 && stale < page.indexOf('Total P&L'));
+  assert.ok(stale > 0 && stale < page.indexOf('Total gain'));
   assert.match(page, /Badge kind="unproven"/);
 });
 
@@ -31,13 +31,13 @@ test('page says these are your own broker figures', () => {
 });
 
 test('headline carries total P&L, private', () => {
-  assert.match(page, /Total P&L/);
-  assert.match(page, /private[^\n]*h\.pnl|Stat[^\n]*Total P&L/);
+  assert.match(page, /Total gain/);
+  assert.match(page, /private[^\n]*h\.pnl/);
 });
 
 test('holdings rows: value, quantity at price, weight, private P&L and today, then verdict and why; an allocation strip', () => {
   assert.match(holdings, /h\.last_price/);
-  assert.match(holdings, /<span className=\{`private font-semibold \$\{toneText\(tone\(h\.pnl\)\)\}`\}>/);
+  assert.match(holdings, /<DeltaChip value=\{h\.pnl[^>]*toggle/); // private via the chip
   assert.match(holdings, /MARKET_WHY/);
   assert.doesNotMatch(holdings, /min-h-16/);
   assert.doesNotMatch(holdings, /border-l-\[3px\]/); // no coloured side stripes
@@ -73,8 +73,7 @@ test('headline is a Hero with a today chip, no Today Stat', () => {
   assert.match(page, /<Hero[^>]*label="Your account"/);
   assert.match(page, /suffix="today"/);
   assert.doesNotMatch(page, /label="Today"/);
-  assert.match(page, /Yearly \(XIRR\)/);
-  assert.match(page, /grid grid-cols-2 gap-3 mt-4/);
+  assert.match(page, /NIFTY XIRR/);
   assert.match(page, /<span className="private">\{inr\(h\.value - h\.pnl\)\}/);
 });
 
