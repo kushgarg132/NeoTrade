@@ -123,7 +123,7 @@ Frontend paths: `frontend/src/utils/api.js` `picks`.
 - `due_date` counts weekdays only. Exchange holidays push the real exit (`picks.py::compute` comment). `score` uses the NIFTY calendar.
 - `served_today` marks prices with `routers/picks.py::MARK_MAX_AGE_SECONDS`=30 min; ingest quotes open picks (`datalayer/prices.py::open_pick_symbols`).
 - `/picks` loads every scored pick on each call (`picks_today` `find({"outcome":{"$ne":None}})`). the scan projects only `p_up` and `outcome`. `picks` has indexes on `date` and `outcome` (`picks.py::ensure_indexes`, called at startup).
-- `check_exits` closes a trade as `sold` by writing `paper_trades` directly: the ledger only closes via fills, and this is an inferred broker-side sale with no fill (owner decision: stays out of the ledger). The row is stamped `closed_by:"inferred_from_holdings"` and `TradeLedger` shows "inferred from your holdings". A same-day buy is not checked against holdings (only a snapshot from a later IST day).
+- `check_exits` closes a trade as `sold` by writing `paper_trades` directly: the ledger only closes via fills, and this is an inferred broker-side sale with no fill (owner decision: stays out of the ledger). The row is stamped `closed_by:"inferred_from_holdings"` and the Journal row shows "inferred from your holdings". A same-day buy is not checked against holdings (only a snapshot from a later IST day).
 - Factor survivorship: backtest results are flattered ~4–8 %/yr (`factor/survivorship.py`, ROADMAP 17.3.1, f5e2044). `factor/data.py` notes NIFTYBEES' bad split, so price indices are the benchmarks.
 - History (recent fixes):
   - a51584a: momentum-over-volatility setup; study reads from 2009.
