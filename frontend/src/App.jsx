@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect, useRef } from 'react';
-import { Routes, Route, Link, Navigate, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom';
+import { Route, Link, Navigate, Outlet, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom';
 const Handbook = lazy(() => import('./pages/Handbook'));
 const Backlog = lazy(() => import('./pages/Backlog'));
 const LabRuns = lazy(() => import('./pages/LabRuns'));
@@ -84,8 +84,28 @@ const LAB = {
   forward: <LabForward />, news: <NewsAccuracy />, handbook: <Handbook />, backlog: <Backlog />, beta: <LabBeta />,
 };
 
+// A public page waits for the session check too, so a signed-in reader never sees the guest view first.
+// Two boundaries, not one: Layout's own (components/Layout.jsx) catches a crash in what a page renders,
+// keeping the shell alive; this outer one catches a crash in a page's own hooks before Layout mounts.
+const Open = ({ children }) => {
+  const { loading } = useAuth();
+  return loading ? <AuthLoading /> : (
+    <ErrorBoundary>
+      <Suspense fallback={null}>{children}</Suspense>
+    </ErrorBoundary>
+  );
+};
+const open = (element) => <Open>{element}</Open>;
+// Signed out, a gated page shows the sign-in card in place (copy: title/body).
+const gated = (element, copy) => <RequireAuth {...copy}>{open(element)}</RequireAuth>;
+const MONEY = { title: 'Your money', body: 'Connect a broker to see holdings, P&L and your trade journal.' };
+const AI = { title: 'The AI account', body: 'See what the AI account trades on paper.' };
+/** Renders C with isAdmin from the session (route elements are static, so they cannot close over user). */
+const WithAdmin = ({ C }) => React.createElement(C, { isAdmin: useAuth().user?.role === 'admin' });
+
+/** The app shell: session side effects, the current route, and the one assistant. */
 const App = () => {
-  const { user, loading } = useAuth();
+  const { user } = useAuth();
   const { pathname, search } = useLocation();
   const navigationType = useNavigationType();
   const navigate = useNavigate();
@@ -124,62 +144,9 @@ const App = () => {
     return undefined;
   }, [user]);
 
-  // Two boundaries, not one: Layout's own (components/Layout.jsx) catches a
-  // crash in what a page renders, keeping the sidebar/nav shell alive so the
-  // user can navigate away. This outer one is the fallback for a crash in a
-  // page's own hooks/logic, before it ever reaches its `return <Layout>` --
-  // Layout never mounts in that case, so the inner boundary can't help.
-  // A public page waits for the session check too, so a signed-in reader never sees the guest view first.
-  const open = (element) => (loading ? <AuthLoading /> : (
-    <ErrorBoundary>
-      <Suspense fallback={null}>{element}</Suspense>
-    </ErrorBoundary>
-  ));
-  // Signed out, a gated page shows the sign-in card in place (copy: title/body).
-  const gated = (element, copy) => <RequireAuth {...copy}>{open(element)}</RequireAuth>;
-  const MONEY = { title: 'Your money', body: 'Connect a broker to see holdings, P&L and your trade journal.' };
-  const AI = { title: 'The AI account', body: 'See what the AI account trades on paper.' };
-
   return (
     <>
-    <Routes>
-      <Route path="/login" element={<Login />} />
-      <Route path="/" element={open(<Home />)} />
-      <Route path="/money" element={gated(<Money />, MONEY)} />
-      <Route path="/ideas" element={gated(<RequireAdmin><Ideas /></RequireAdmin>)} />
-      <Route path="/ideas/history" element={gated(<RequireAdmin><IdeasHistory /></RequireAdmin>)} />
-      <Route path="/ideas/:id" element={gated(<RequireAdmin><IdeaDetail /></RequireAdmin>)} />
-      <Route path="/ai" element={gated(<Ai />, AI)} />
-      <Route path="/market" element={open(<Market />)} />
-      <Route path="/stock/:symbol" element={open(<Stock />)} />
-      <Route path="/ai/activity" element={gated(<AiActivity />, AI)} />
-      <Route path="/ai/strategy/:name" element={gated(<AiStrategy />, AI)} />
-      <Route path="/ai/trade/:id" element={gated(<AiTrade />, AI)} />
-      <Route path="/money/trade/:id" element={gated(<RoundTrip />, MONEY)} />
-      <Route path="/market/index/:ticker" element={open(<IndexPage />)} />
-      <Route path="/market/sector/:name" element={open(<SectorPage />)} />
-      <Route path="/news/:id" element={open(<NewsItem />)} />
-      <Route path="/reports/weekly" element={gated(<WeeklyReport />)} />
-      <Route path="/settings" element={gated(<SettingsHome />)} />
-      <Route path="/settings/brokers" element={gated(<SettingsPage title="Brokers"><SAccounts /></SettingsPage>)} />
-      <Route path="/settings/guardrails" element={gated(<SettingsPage title="Guardrails"><SGuardrails /></SettingsPage>)} />
-      <Route path="/settings/portfolio" element={gated(<SettingsPage title="Portfolio review"><SPortfolio isAdmin={user?.role === 'admin'} /></SettingsPage>)} />
-      <Route path="/settings/notifications" element={gated(<SettingsPage title="Notifications"><SNotifications /></SettingsPage>)} />
-      <Route path="/settings/goal" element={gated(<SettingsPage title="Goal"><SGoal /></SettingsPage>)} />
-      <Route path="/settings/ai" element={gated(<SettingsPage title="AI model"><SModels isAdmin={user?.role === 'admin'} /></SettingsPage>)} />
-      <Route path="/settings/autopilot" element={gated(<RequireAdmin><SettingsPage title="Autopilot"><SAutopilot /></SettingsPage></RequireAdmin>)} />
-      <Route path="/settings/lab" element={gated(<RequireAdmin><SettingsPage title="Lab"><SLab /></SettingsPage></RequireAdmin>)} />
-      <Route path="/profile" element={gated(<Profile />)} />
-      {/* Lab: frozen and experimental features, admin only, inside Settings */}
-      {LAB_PAGES.map((page) => (
-        <Route key={page} path={`/settings/lab/${page}`} element={gated(<RequireAdmin>{LAB[page]}</RequireAdmin>)} />
-      ))}
-      {/* Old links and bookmarks follow the move in one hop, query string included. */}
-      <Route path="/mine/stock/:symbol" element={<StockMoved />} />
-      <Route path="/research/stock/:symbol" element={<StockMoved />} />
-      {MOVED.map(([from, to]) => <Route key={from} path={from} element={<Moved from={from} to={to} />} />)}
-      <Route path="*" element={open(<NotFound />)} />
-    </Routes>
+    <Outlet />
     {/* One assistant for the whole session, so its conversation survives navigation; guests get the sign-in card in it. */}
     <ChatWidget />
     </>
@@ -187,3 +154,49 @@ const App = () => {
 };
 
 export default App;
+
+/**
+ * Every page, as data routes under the App shell (main.jsx builds the router from these).
+ * Data routes, not a nested Routes block, so <Link viewTransition> really runs a view transition.
+ */
+// eslint-disable-next-line react-refresh/only-export-components -- main.jsx reads the routes once at startup
+export const appRoutes = (
+  <>
+    <Route path="/login" element={<Login />} />
+    <Route path="/" element={open(<Home />)} />
+    <Route path="/money" element={gated(<Money />, MONEY)} />
+    <Route path="/ideas" element={gated(<RequireAdmin><Ideas /></RequireAdmin>)} />
+    <Route path="/ideas/history" element={gated(<RequireAdmin><IdeasHistory /></RequireAdmin>)} />
+    <Route path="/ideas/:id" element={gated(<RequireAdmin><IdeaDetail /></RequireAdmin>)} />
+    <Route path="/ai" element={gated(<Ai />, AI)} />
+    <Route path="/market" element={open(<Market />)} />
+    <Route path="/stock/:symbol" element={open(<Stock />)} />
+    <Route path="/ai/activity" element={gated(<AiActivity />, AI)} />
+    <Route path="/ai/strategy/:name" element={gated(<AiStrategy />, AI)} />
+    <Route path="/ai/trade/:id" element={gated(<AiTrade />, AI)} />
+    <Route path="/money/trade/:id" element={gated(<RoundTrip />, MONEY)} />
+    <Route path="/market/index/:ticker" element={open(<IndexPage />)} />
+    <Route path="/market/sector/:name" element={open(<SectorPage />)} />
+    <Route path="/news/:id" element={open(<NewsItem />)} />
+    <Route path="/reports/weekly" element={gated(<WeeklyReport />)} />
+    <Route path="/settings" element={gated(<SettingsHome />)} />
+    <Route path="/settings/brokers" element={gated(<SettingsPage title="Brokers"><SAccounts /></SettingsPage>)} />
+    <Route path="/settings/guardrails" element={gated(<SettingsPage title="Guardrails"><SGuardrails /></SettingsPage>)} />
+    <Route path="/settings/portfolio" element={gated(<SettingsPage title="Portfolio review"><WithAdmin C={SPortfolio} /></SettingsPage>)} />
+    <Route path="/settings/notifications" element={gated(<SettingsPage title="Notifications"><SNotifications /></SettingsPage>)} />
+    <Route path="/settings/goal" element={gated(<SettingsPage title="Goal"><SGoal /></SettingsPage>)} />
+    <Route path="/settings/ai" element={gated(<SettingsPage title="AI model"><WithAdmin C={SModels} /></SettingsPage>)} />
+    <Route path="/settings/autopilot" element={gated(<RequireAdmin><SettingsPage title="Autopilot"><SAutopilot /></SettingsPage></RequireAdmin>)} />
+    <Route path="/settings/lab" element={gated(<RequireAdmin><SettingsPage title="Lab"><SLab /></SettingsPage></RequireAdmin>)} />
+    <Route path="/profile" element={gated(<Profile />)} />
+    {/* Lab: frozen and experimental features, admin only, inside Settings */}
+    {LAB_PAGES.map((page) => (
+      <Route key={page} path={`/settings/lab/${page}`} element={gated(<RequireAdmin>{LAB[page]}</RequireAdmin>)} />
+    ))}
+    {/* Old links and bookmarks follow the move in one hop, query string included. */}
+    <Route path="/mine/stock/:symbol" element={<StockMoved />} />
+    <Route path="/research/stock/:symbol" element={<StockMoved />} />
+    {MOVED.map(([from, to]) => <Route key={from} path={from} element={<Moved from={from} to={to} />} />)}
+    <Route path="*" element={open(<NotFound />)} />
+  </>
+);

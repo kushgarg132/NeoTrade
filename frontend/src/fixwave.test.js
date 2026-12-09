@@ -10,6 +10,11 @@ test('router is a data router so viewTransition runs', () => {
   assert.match(s, /createBrowserRouter/);
   assert.match(s, /<RouterProvider/);
   assert.doesNotMatch(s, /<BrowserRouter/);
+  // A descendant <Routes> navigates without the data router and drops viewTransition.
+  assert.match(s, /createRoutesFromElements\(/);
+  assert.match(s, /\{appRoutes\}/);
+  assert.doesNotMatch(rd('./App.jsx'), /<Routes>/);
+  assert.match(rd('./App.jsx'), /<Outlet \/>/);
 });
 
 test('DeltaChip toggle sits beside the row link and keeps its figure audible', () => {

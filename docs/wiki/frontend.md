@@ -1,11 +1,11 @@
 ---
 page: frontend
 covers: [frontend/src/**, frontend/package.json, frontend/vite.config.*, frontend/index.html]
-verified_at: e7b1cc0
+verified_at: 791d741
 ---
 # Frontend (React 19 + Vite SPA)
 
-The whole UI: a plain-JSX (no TypeScript) React 19 / React Router 7 / Tailwind v4 single-page app: a five-tab, phone-first shell (Today, Portfolio at `/money`, Ideas, AI, Market) on a token-based design system (`components/ui/*`, `src/index.css`). It talks to the FastAPI backend over axios (`/api/v1`, bearer token + httpOnly refresh cookie) and one shared WebSocket (`/api/v1/ws`). It deploys to Vercel (git integration, root dir `frontend`); `frontend/vercel.json` rewrites `/api/*` to the backend so the refresh cookie is first-party. There is no component library and no global store; the router is a data router with a single `*` route (see `main.jsx`): each page owns its fetches with `useState` + `useEffect`, and live updates arrive through `useTopic` / `useRefetchOn`.
+The whole UI: a plain-JSX (no TypeScript) React 19 / React Router 7 / Tailwind v4 single-page app: a five-tab, phone-first shell (Today, Portfolio at `/money`, Ideas, AI, Market) on a token-based design system (`components/ui/*`, `src/index.css`). It talks to the FastAPI backend over axios (`/api/v1`, bearer token + httpOnly refresh cookie) and one shared WebSocket (`/api/v1/ws`). It deploys to Vercel (git integration, root dir `frontend`); `frontend/vercel.json` rewrites `/api/*` to the backend so the refresh cookie is first-party. There is no component library and no global store; the router is a data router built from `App.jsx::appRoutes` under the `App` shell layout route (see `main.jsx`): each page owns its fetches with `useState` + `useEffect`, and live updates arrive through `useTopic` / `useRefetchOn`.
 
 ## Files
 
@@ -16,7 +16,7 @@ The whole UI: a plain-JSX (no TypeScript) React 19 / React Router 7 / Tailwind v
 | `frontend/index.html` | PWA meta, manifest link, theme-color per scheme; loads `/src/main.jsx` | `#root` |
 | `frontend/vercel.json` (outside globs) | `/api/:path*` -> backend nip.io host; SPA fallback `/(.*)` -> `/index.html`; `no-cache` on `/sw.js` | `rewrites`, `headers` |
 | `frontend/public/sw.js` (outside globs) | service worker: network-first navigations, never caches `/api/` | `VERSION`, `PRECACHE` |
-| `src/main.jsx` | provider stack and SW registration (PROD only) | `GoogleOAuthProvider > RouterProvider(createBrowserRouter([{path:'*'}])) > ThemeProvider > AuthProvider > App` (one splat data route; `App`'s own descendant `<Routes>` still match every path) |
+| `src/main.jsx` | provider stack and SW registration (PROD only) | `GoogleOAuthProvider > RouterProvider(createBrowserRouter(createRoutesFromElements(<Route element={ThemeProvider > AuthProvider > App}>{appRoutes}</Route>))))`; `App` is the shell (session effects, `<Outlet />`, `ChatWidget`) and `appRoutes` holds every page route. Keep it that way: a descendant `<Routes>` would drop `viewTransition` |
 | `src/App.jsx` | route table (`open()` for public pages, `gated()` = `RequireAuth` + `open()`, `LAB` map behind `RequireAdmin`), `MOVED` redirects, scroll-to-top, opens the socket only when `user` is set (guests hold none) | `App`, `Moved`, `StockMoved`, `NotFound` |
 | `src/utils/routes.js` | every real path and the old-path redirect table | `ROUTES`, `PUBLIC_ROUTES` (readable signed out: `/`, `/market`, `/stock/:symbol`, `/market/index/:ticker`, `/market/sector/:name`, `/news/:id`; everything else is gated), `ADMIN_ROUTES`, `LAB_PAGES`, `MOVED`, `withSearch`, `movedTarget` |
 | `src/utils/api.js` | axios instance, token + refresh interceptors, the GET cache (`api.get` goes through `utils/getCache.js::makeGetCache`: in-flight dedupe + 30 s TTL keyed on token+url+params; any post/put/patch/delete clears it; `cache: false` opts out, used by the 5 s live holdings poll and Strategies), ALL endpoint builders | `api`, `refreshAccessToken`, `hardLogout`, `LOGOUT_EVENT`, `getPreferences`, `clearGetCache`, `endpoints`, `AUTH_TOKEN_STORAGE_KEY` |
@@ -291,4 +291,4 @@ Spec `docs/superpowers/specs/2026-12-09-full-ui-redesign-design.md`; motion toke
 - **Search**: `utils/pages.js` (`PAGES`, `matchPages(q, isAdmin)`) gives `SmartSearch` a Pages group; Cmd/Ctrl+K and `/` dispatch the `search:open` window event, which `Header` handles (focus the search, or open the phone one). The 404 page has a Search button.
 - **Desktop shell**: content left-aligned in a 1120 px column, sticky `SideRail`, `Header` has an "Ask NeoTrade" button (event `margin-note:toggle`); the old corner chat pill is gone.
 - **Pages**: Today has a Your account / AI account switch (`home/HeroRow`); Portfolio hero with a scrub and a holdings actions sheet; Journal and Tax as rows; Stock remembers its chart range and credits TradingView as text; AI plan rows open their trades; Ideas history as rows; Market status line and chips; Settings and Lab toast `saveFailed`. `dashboard/TradeLedger.jsx` was deleted.
-- **Known limitation**: page-level view transitions do not run yet. `App.jsx` keeps descendant `<Routes>` under the splat data route, so `useNavigate` there drops `viewTransition`; the `html[data-nav]` CSS is in place for when App's routes become data routes.
+- **Page transitions**: `<Link viewTransition>` / `navigate(to, {viewTransition: true})` run `document.startViewTransition` because every page is a data route (`App.jsx::appRoutes`); `html[data-nav=push|back|tab]` picks the CSS animation, reduced motion turns it off. Route elements are static, so auth-dependent bits live in components (`Open`, `WithAdmin`), not closures over `user`.

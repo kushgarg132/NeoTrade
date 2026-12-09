@@ -17,9 +17,9 @@ const app = read('../App.jsx');
 const GUARD = /if \(!user\)|user &&|user \?/;
 
 test('App: a public page waits for the session check, as RequireAuth does', () => {
-  const open = app.slice(app.indexOf('const open = '), app.indexOf('const gated = '));
-  assert.match(open, /loading/);
-  assert.match(app, /const \{ user, loading \} = useAuth\(\)/);
+  const open = app.slice(app.indexOf('const Open = '), app.indexOf('const gated = '));
+  assert.match(open, /const \{ loading \} = useAuth\(\)/);
+  assert.match(open, /loading \? <AuthLoading \/>/);
 });
 
 test('Home: guests get brief, indices, five news items and one sign-in card', () => {
