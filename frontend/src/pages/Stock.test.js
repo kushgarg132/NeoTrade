@@ -129,3 +129,9 @@ test('how it has done: returns 1W to 1Y, sector, volume against its average', ()
   assert.match(facts, /c\.sector, c\.industry/);
   assert.match(facts, /c\.volume \/ c\.avg_volume/);
 });
+
+test('a failed watch toggle reverts and says so; the chart range is the shared nt_range pref', () => {
+  assert.ok(page.includes("saveFailed('your watchlist')"));
+  assert.match(page, /<TabPanel id=\{tab\}>/);
+  assert.match(read('../components/stock/TradingChart.jsx'), /usePref\('nt_range'/);
+});

@@ -4,6 +4,7 @@ import { formatCurrency, marketPhase } from '../../utils/formatters';
 import {
   RANGES, newsLean, newsMarkers, prevClose, rangeChange, toBars, tradeMarkers, visibleRanges,
 } from '../../utils/stock';
+import { usePref } from '../../utils/prefs.js';
 import { usePrivacy } from '../../hooks/usePrivacy';
 import { toneText } from '../ui/tone';
 import PriceCanvas from './PriceCanvas';
@@ -46,7 +47,7 @@ const TradingChart = ({ closes, trades, thesis, symbol, currency = 'INR', initia
 
   const daily = useMemo(() => toBars(closes, { daily: true }), [closes]);
   const chips = visibleRanges(daily.bars.length);
-  const [picked, setRange] = useState(initialRange);
+  const [picked, setRange] = usePref('nt_range', initialRange);
   const range = chips.includes(picked) ? picked : chips.at(-1);
   const spec = RANGES.find(([k]) => k === range)[1];
   const days = typeof spec === 'object' ? spec.days : null;
@@ -196,6 +197,11 @@ const TradingChart = ({ closes, trades, thesis, symbol, currency = 'INR', initia
           ))}
         </ul>
       )}
+
+      <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer"
+        className="mt-1 min-h-11 inline-flex items-center text-[12px] text-[var(--text-muted)] hover:text-[var(--text)]">
+        Charting by TradingView
+      </a>
 
       {lines.length > 0 && (
         <ul className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-[12px] text-[var(--text-muted)]">

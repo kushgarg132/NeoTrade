@@ -52,7 +52,7 @@ const PriceCanvas = ({ bars, mode, markers, priceLines, baseline, hidePrices, on
   useEffect(() => {
     const chart = createChart(box.current, {
       autoSize: true,
-      layout: { background: { color: 'transparent' }, fontSize: 12 },
+      layout: { background: { color: 'transparent' }, fontSize: 12, attributionLogo: false }, // the credit is a text link under the chart (TradingChart)
       grid: { vertLines: { visible: false } },
       rightPriceScale: { borderVisible: false },
       timeScale: { borderVisible: false, rightOffset: 2 },
