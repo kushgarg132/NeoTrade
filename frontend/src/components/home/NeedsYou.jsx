@@ -43,13 +43,13 @@ const NeedsYou = ({ need, isAdmin, onDone }) => {
       </div>
       <div className="rounded-[20px] border border-[var(--border)] bg-[var(--surface)] px-4">
         {need.count === 0 && <p className="py-4 text-[15px] text-[var(--text)]">You're clear. <span className="text-[var(--text-muted)]">Nothing on your holdings or ideas needs a decision.</span></p>}
-        {top.map((s) => {
+        {top.map((s, i) => {
           const lead = s.items.find((a) => a.action?.type === 'ticket') || s.items[0];
           const b = holdingButtons(lead);
           const t = actionTarget(lead).ticket;
           const stamp = b.primary?.ticket && t;
           return (
-            <div key={s.symbol || lead.id} className="flex items-center gap-3 py-3 border-b border-[var(--border)] last:border-b-0">
+            <div key={s.symbol || lead.id} style={{ '--i': i }} className="rise flex items-center gap-3 py-3 border-b border-[var(--border)] last:border-b-0">
               {!stamp && !s.symbol && <span aria-hidden="true" className={`w-2 h-2 shrink-0 rounded-full ${DOT[lead.kind] || 'bg-[var(--warn)]'}`} />}
               {s.symbol && <StockIcon symbol={s.symbol} className="size-8" />}
               <Link to={s.symbol ? stockPath(s.symbol) : all} className="min-w-0 flex-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-[8px]">

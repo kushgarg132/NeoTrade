@@ -1,10 +1,17 @@
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import Term from '../ui/Term';
 import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import Empty from '../ui/Empty';
 import ErrorLine from '../ui/ErrorLine';
 import Hero from '../ui/Hero';
+import Skeleton from '../ui/Skeleton';
+import Card from '../ui/Card';
+import Badge from '../ui/Badge';
+import { Segmented } from '../settings/Fields';
+import { useLoad } from '../../utils/useLoad';
+import api, { endpoints } from '../../utils/api';
+import { aiBook } from '../../utils/ai';
 import DeltaChip from '../ui/DeltaChip';
 import { inr, pct, tone } from '../ui/format';
 import { toneText } from '../ui/tone';
@@ -15,7 +22,43 @@ import { vsNifty } from '../../utils/home';
  * against NIFTY's on the same cash flows and `children` (the goal line) folded under "Goal and XIRR". `headline` is /mine/overview's headline
  * (or /today's pulse), `nifty` the NIFTY 50 row of /market/indices. Percents arrive as 1.65 (= 1.65%), XIRR as 0.06.
  */
-const HeroRow = ({ headline, nifty, phase, meta, failed, onRetry, children }) => {
+const SEGMENTS = [['you', 'Your account'], ['ai', 'AI account']];
+
+const get = (url) => api.get(url).then((r) => r.data);
+
+/** The AI book as /ai's Hero reads it: the same pnl and scorecard calls, mounted (so loaded) on first selection only. */
+const AiAccount = ({ ap }) => {
+  const fetch = useCallback(() => Promise.all([get(endpoints.analytics.pnl('paper')), get(endpoints.analytics.scorecard('paper'))]), []);
+  const { data, error, reload } = useLoad(fetch);
+  if (error) return <ErrorLine message="Couldn't load the AI account." onRetry={reload} />;
+  if (!data) return <Card><Skeleton rows={2} /></Card>;
+  const { value, day, dayPct } = aiBook({ autopilot: ap, pnl: data[0], card: data[1] });
+  return (
+    <Hero label={(
+      <span className="flex items-center justify-between gap-3">
+        <span className="flex items-center gap-2">AI account <Badge kind={ap?.live ? 'live' : 'paper'}>{ap?.live ? 'Live' : 'Paper'}</Badge></span>
+        <Link to="/ai" className="inline-flex items-center gap-0.5 min-h-11 -my-3 text-[13px] font-semibold text-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-[8px]">
+          Open AI <ChevronRight className="w-4 h-4" aria-hidden="true" />
+        </Link>
+      </span>
+    )} value={value} change={<DeltaChip value={day} pct={typeof dayPct === 'number' ? dayPct * 100 : undefined} suffix="today" />} />
+  );
+};
+
+const HeroRow = ({ ap, ...rest }) => {
+  const [seg, setSeg] = useState('you');
+  const [aiSeen, setAiSeen] = useState(false); // load the AI book on first selection only
+  return (
+    <div className="space-y-3">
+      <Segmented fill label="Account" options={SEGMENTS} value={seg} onChange={(v) => { setSeg(v); if (v === 'ai') setAiSeen(true); }} />
+      <div key={seg} className="panel-in">
+        {seg === 'ai' ? (aiSeen && <AiAccount ap={ap} />) : <YourAccount {...rest} />}
+      </div>
+    </div>
+  );
+};
+
+const YourAccount = ({ headline, nifty, phase, meta, failed, onRetry, children }) => {
   if (failed && (!headline || typeof headline.value !== 'number')) return <ErrorLine message="Couldn't load your account value." onRetry={onRetry} />;
   if (!headline || typeof headline.value !== 'number') {
     return (
