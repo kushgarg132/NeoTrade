@@ -35,6 +35,7 @@ const useIndexWhy = (ticker) => {
   const [state, setState] = useState({ ticker, status: 'loading', text: '', data: null, code: null });
   // Runs asked for on this ticker; another ticker's count reads as 0, so opening an index never runs one.
   const [run, setRun] = useState({ ticker, n: 0 });
+  const [again, setAgain] = useState(0); // re-reads the stored story (signed-out retry)
   const tick = run.ticker === ticker ? run.n : 0;
   useEffect(() => {
     let live = true;
@@ -57,17 +58,18 @@ const useIndexWhy = (ticker) => {
         .catch((e) => set({ status: 'error', code: e?.response?.status ?? null }));
     }
     return () => { live = false; request.cancel(); };
-  }, [ticker, tick]);
+  }, [ticker, tick, again]);
   const shown = state.ticker === ticker ? state : { status: 'loading', text: '', data: null, code: null };
   const generate = () => {
     setState({ ticker, status: 'loading', text: '', data: null, code: null });
     setRun((r) => ({ ticker, n: (r.ticker === ticker ? r.n : 0) + 1 }));
   };
-  return { ...shown, generate };
+  const reload = () => { setState({ ticker, status: 'loading', text: '', data: null, code: null }); setAgain((a) => a + 1); };
+  return { ...shown, generate, reload };
 };
 
 const Why = ({ ticker }) => {
-  const { data, status, code, text, generate: run } = useIndexWhy(ticker);
+  const { data, status, code, text, generate: run, reload } = useIndexWhy(ticker);
   const { user } = useAuth();
   // Signed out only the stored story reads: writing one (socket or uncached GET) asks to sign in instead.
   const [ask, setAsk] = useState(false);
@@ -83,7 +85,7 @@ const Why = ({ ticker }) => {
         </div>
       )}
       {status === 'error' && (
-        <ErrorLine message={code === 503 ? 'Explanation unavailable right now' : 'Could not load the explanation.'} onRetry={generate} />
+        <ErrorLine message={code === 503 ? 'Explanation unavailable right now' : 'Could not load the explanation.'} onRetry={user ? generate : reload} />
       )}
       {status === 'ok' && (
         <>

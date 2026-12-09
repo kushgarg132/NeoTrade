@@ -55,7 +55,7 @@ const Call = ({ c }) => {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           {to
-            ? <Link to={to} className="text-[17px] font-bold tracking-[-0.01em] text-[var(--text)] hover:underline underline-offset-4">{label}</Link>
+            ? <Link to={to} className="inline-flex min-h-11 min-w-11 items-center text-[17px] font-bold tracking-[-0.01em] text-[var(--text)] hover:underline underline-offset-4">{label}</Link>
             : <span className="text-[17px] font-bold tracking-[-0.01em] text-[var(--text)]">{label}</span>}
           <div className="text-[12px] text-[var(--text-muted)]">{KIND[c.type] || c.type}{c.horizon ? ` · over ${c.horizon}` : ''}</div>
         </div>

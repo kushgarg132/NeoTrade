@@ -46,3 +46,21 @@ test('TILES drops ^NSEI; tile is 20px and tap', () => {
   assert.doesNotMatch(src, /rounded-\[16px\]/);
   assert.match(src, /rounded-\[20px\][^"]*\btap\b|\btap\b[^"]*rounded-\[20px\]/);
 });
+
+test('chip rows scroll visibly and are keyboard reachable', () => {
+  assert.match(src, /edge-fade/);
+  assert.match(src, /tabIndex=\{0\}/);
+  assert.match(src, /aria-label=\{region\}/);
+  assert.match(src, /region="Broad market indices"/);
+  assert.match(src, /region="Sector indices"/);
+});
+
+test('one status line: no per-card "Market closed" literal, no AsOf', () => {
+  assert.ok((src.match(/Market closed · last close/g) || []).length <= 1);
+  assert.doesNotMatch(src, /<AsOf/);
+  assert.match(src, /asOf\(/);
+});
+
+test('movers list re-keys on the side with panel-in', () => {
+  assert.match(src, /key=\{side\} className="panel-in/);
+});

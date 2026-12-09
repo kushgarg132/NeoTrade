@@ -1,7 +1,7 @@
 import React from 'react';
 import Layout from '../components/Layout';
 import PageHeader from '../components/ui/PageHeader';
-import Tabs, { useTabParam } from '../components/ui/Tabs';
+import Tabs, { TabPanel, useTabParam } from '../components/ui/Tabs';
 import Today from '../components/market/Today';
 import Sectors from '../components/market/Sectors';
 import Watchlist from '../components/market/Watchlist';
@@ -24,12 +24,12 @@ const Market = () => {
     <Layout>
       <PageHeader title="Market" />
       <Tabs tabs={TABS} value={tab} onChange={setTab} label="Market sections" />
-      <div className="pt-3">
+      <div className="pt-3"><TabPanel id={tab}>
         {tab === 'today' && <Today />}
         {tab === 'sectors' && <Sectors />}
         {tab === 'news' && <News key={user?.id ?? 'guest'} />}
         {tab === 'watchlist' && (user ? <Watchlist /> : <SignInCard title="Your watchlist" body="Sign in to keep a list of the stocks you follow, with their news." />)}
-      </div>
+      </TabPanel></div>
     </Layout>
   );
 };
