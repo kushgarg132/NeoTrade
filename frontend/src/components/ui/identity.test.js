@@ -20,7 +20,7 @@ test('primary Button is accent fill with accent ink, 44 px, 12 px radius, tap', 
 
 test('ListRow pressable rows carry tap', () => assert.match(src('ListRow'), /\btap\b/));
 test('Badge is a pill', () => assert.match(src('Badge'), /rounded-full/));
-test('Tabs fade the active tab in', () => assert.match(src('Tabs'), /fade-in/));
+test('Tabs slide one pill under the active tab', () => assert.match(src('Tabs'), /useSlidePill/));
 test('PageHeader title is 22 px, tight', () => {
   assert.match(src('PageHeader'), /text-\[22px\]/);
   assert.match(src('PageHeader'), /tracking-\[-0\.02em\]/);

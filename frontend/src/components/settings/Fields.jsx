@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { cn } from '../../utils/cn';
+import { useSlidePill, pillStyle } from '../../utils/useSlidePill';
 
 /**
  * The settings form's two field shapes, shared by Settings and the Paper
@@ -69,22 +70,28 @@ export const Toggle = ({ on, onClick, label, danger = false, disabled = false })
           className={cn('group inline-flex items-center min-h-11 rounded-full disabled:opacity-50', FOCUS)}>
     <span className={cn('relative h-8 w-[52px] rounded-full border transition-colors duration-150',
       on ? (danger ? 'bg-[var(--loss)] border-[var(--loss)]' : 'bg-[var(--accent)] border-[var(--accent)]') : 'bg-[var(--surface-2)] border-[var(--border)]')}>
-      <span className={cn('absolute top-[3px] h-6 w-6 rounded-full transition-[left] duration-150 ease-out',
-        on ? 'left-[23px] bg-[var(--accent-ink)]' : 'left-[3px] bg-[var(--text-muted)]')} />
+      <span className={cn('absolute left-[3px] top-[3px] h-6 w-6 rounded-full',
+        on ? 'bg-[var(--accent-ink)]' : 'bg-[var(--text-muted)]')}
+        style={{ transform: `translateX(${on ? 20 : 0}px)`, transition: 'transform var(--dur-1) var(--ease-out)' }} />
     </span>
   </button>
 );
 
 /** One choice out of a few, on a segmented track. `options: [[value, label]]`; `dangerValue` reads red when chosen. */
 /** `fill` shares one full-width track instead of wrapping: for filters that sit above a list. */
-export const Segmented = ({ options, value, onChange, label, dangerValue, disabled = () => false, fill = false }) => (
-  <div role="radiogroup" aria-label={label} className={cn('gap-1 rounded-[12px] bg-[var(--surface-2)] p-1', fill ? 'flex w-full' : 'inline-flex flex-wrap')}>
-    {options.map(([v, text]) => (
-      <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)} disabled={disabled(v)}
-              className={cn('min-h-11 rounded-[8px] text-[14px] font-medium transition-colors disabled:opacity-40', fill ? 'flex-1 whitespace-nowrap px-1' : 'px-4', FOCUS,
-                value === v ? (v === dangerValue ? 'bg-[var(--loss)] text-[var(--accent-ink)]' : 'bg-[var(--surface)] text-[var(--text)]') : 'text-[var(--text-muted)]')}>
-        {text}
-      </button>
-    ))}
-  </div>
-);
+export const Segmented = ({ options, value, onChange, label, dangerValue, disabled = () => false, fill = false }) => {
+  const [ref, box] = useSlidePill('[aria-checked="true"]', `${value}|${options.length}`);
+  return (
+    <div ref={ref} role="radiogroup" aria-label={label} className={cn('relative gap-1 rounded-[12px] bg-[var(--surface-2)] p-1', fill ? 'flex w-full' : 'inline-flex flex-wrap')}>
+      <span aria-hidden="true" className={cn('absolute left-0 top-0 rounded-[8px] pointer-events-none', value === dangerValue ? 'bg-[var(--loss)]' : 'bg-[var(--surface)]')}
+            style={{ ...pillStyle(box), transition: `${pillStyle(box).transition}, background-color var(--dur-1)` }} />
+      {options.map(([v, text]) => (
+        <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)} disabled={disabled(v)}
+                className={cn('relative min-h-11 rounded-[8px] text-[14px] font-medium transition-colors disabled:opacity-40', fill ? 'flex-1 whitespace-nowrap px-1' : 'px-4', FOCUS,
+                  value === v ? (v === dangerValue ? 'text-[var(--accent-ink)]' : 'text-[var(--text)]') : 'text-[var(--text-muted)]')}>
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+};
