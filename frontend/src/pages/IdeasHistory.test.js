@@ -28,3 +28,9 @@ test('admin gate and Retry stay', () => {
   assert.match(src, /role === 'admin'/);
   assert.match(src, /onRetry=\{state\.reload\}/);
 });
+
+test('each scored pick row opens its idea; records without an idea page stay static', () => {
+  assert.match(src, /to=\{ideaPath\(`p-\$\{p\._id\}`\)\}/);
+  assert.match(src, /<ListRow /);
+  assert.doesNotMatch(src, /<Line key=\{r\.id\}[^>]*to=/);
+});

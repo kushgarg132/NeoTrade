@@ -83,6 +83,8 @@ export const indexPath = (ticker) => `/market/index/${seg(ticker)}`;
 /** Where the market breadth headline leads: the Nifty 200 it counts, on the index's Stocks tab. */
 export const breadthPath = () => `${indexPath('^CNX200')}?tab=stocks`;
 export const sectorPath = (name) => `/market/sector/${seg(name)}`;
+/** An idea's page; `id` is the route id (`p-<pickId>`). */
+export const ideaPath = (id) => `/ideas/${seg(id)}`;
 export const newsPath = (id) => `/news/${seg(id)}`;
 
 /** Where a page's Back goes: history back when this tab has an earlier in-app entry (keeps the tab you left and

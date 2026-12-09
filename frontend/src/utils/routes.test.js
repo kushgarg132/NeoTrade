@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ROUTES, ADMIN_ROUTES, MOVED, withSearch, movedTarget, strategyPath, aiTradePath, roundTripPath, indexPath, sectorPath, newsPath } from './routes.js';
+import { ROUTES, ADMIN_ROUTES, MOVED, withSearch, movedTarget, strategyPath, aiTradePath, roundTripPath, indexPath, sectorPath, newsPath, ideaPath } from './routes.js';
 import { MAIN_TABS, tabActive } from '../components/layout/tabs.js';
 import { stockPath } from './stocks.js';
 import { readFileSync } from 'node:fs';
@@ -111,4 +111,8 @@ test('/ai/activity is a real page; AI tab redirects land on a live tab', () => {
     if (!to.startsWith('/ai?tab=')) continue;
     assert.ok(['today', 'holdings', 'record'].includes(aiTab(to.slice('/ai?tab='.length))), to);
   }
+});
+
+test('ideaPath encodes the route id', () => {
+  assert.equal(ideaPath('p-2026-12-01:A/B'), '/ideas/p-2026-12-01%3AA%2FB');
 });
