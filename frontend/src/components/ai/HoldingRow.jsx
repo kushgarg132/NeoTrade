@@ -1,7 +1,8 @@
 import React from 'react';
 import ListRow from '../ui/ListRow';
 import PositionBar from './PositionBar';
-import { inr, pct } from '../ui/format';
+import DeltaChip from '../ui/DeltaChip';
+import useFlash from '../../utils/useFlash';
 import { px } from '../ideas/levels';
 import { stockPath } from '../../utils/stocks';
 import { aiTradePath } from '../../utils/routes';
@@ -15,6 +16,7 @@ const HoldingRow = ({ position: p, trade, planHolding, nextRebalance }) => {
   const target = trade?.context?.target;
   const hasBar = typeof stop === 'number' && typeof target === 'number';
   const known = p.unrealized_pnl != null;
+  const flash = useFlash(p.unrealized_pnl);
   const mark = known ? p.avg_price + p.unrealized_pnl / p.quantity : p.avg_price;
   const pnl = p.unrealized_pnl;
   const note = hasBar ? null
@@ -24,12 +26,15 @@ const HoldingRow = ({ position: p, trade, planHolding, nextRebalance }) => {
     <>
       <ListRow
         to={trade ? aiTradePath(trade.id) : stockPath(p.symbol)}
-        title={p.symbol}
+        title={<span className="flex items-center gap-2 min-w-0">
+          <span className="truncate">{p.symbol}</span>
+          {trade?.strategy && <span className="shrink-0 rounded-full bg-[var(--surface-2)] px-2 text-[12px] font-medium text-[var(--text-muted)]">{strategyName(trade.strategy)}</span>}
+        </span>}
         symbol={p.symbol}
         dense
-        sub={<>{trade?.strategy ? `${strategyName(trade.strategy)} · ` : ''}{p.quantity} @ <span className="private">{px(p.avg_price)}</span></>}
-        right={known ? `${inr(pnl, { sign: true })} (${pct(pnl / (p.quantity * p.avg_price || 1), { sign: true })})` : '–'}
-        rightTone={!known ? 'neutral' : pnl > 0 ? 'gain' : pnl < 0 ? 'loss' : 'neutral'}
+        sub={<span className="whitespace-nowrap">{p.quantity} @ <span className="private">{px(p.avg_price)}</span></span>}
+        right={known ? <span className={`rounded-[8px] ${flash}`} onClick={(e) => e.preventDefault()}><DeltaChip toggle value={pnl} pct={(pnl / (p.quantity * p.avg_price || 1)) * 100} /></span> : '–'}
+        rightTone="neutral"
       />
       {hasBar && <div className="pl-10 pb-2"><PositionBar stop={stop} target={target} entry={p.avg_price} mark={mark} /></div>}
       {note && <p className="pl-10 pb-2 text-[12px] text-[var(--text-muted)]">{note}</p>}

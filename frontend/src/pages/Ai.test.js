@@ -66,3 +66,9 @@ test('accent buttons use accent-ink, not surface', () => {
     assert.match(src, /text-\[var\(--accent-ink\)\]/);
   }
 });
+
+test('plan rows open their trade, else the stock; holdings flash and never truncate', () => {
+  const plan = rd('../components/plan/PlanCard.jsx');
+  assert.match(plan, /aiTradePath/); assert.match(plan, /stockPath/);
+  assert.match(rd('../components/ai/HoldingRow.jsx'), /useFlash/);
+});

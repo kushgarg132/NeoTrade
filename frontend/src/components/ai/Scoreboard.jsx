@@ -12,7 +12,9 @@ import { strategyName } from '../../utils/library';
 import { inr } from '../ui/format';
 import { toneText } from '../ui/tone';
 import { scoreboard } from '../../utils/ai';
-import { strategyPath } from '../../utils/routes';
+import { strategyPath, indexPath } from '../../utils/routes';
+import { markNav } from '../../utils/navDirection';
+import { ChevronRight } from 'lucide-react';
 
 // Track-record labels short enough for a phone's three columns.
 const SHORT = { 'Max drawdown (peak to trough)': 'Max drawdown', 'vs same money in NIFTY': 'vs NIFTY' };
@@ -22,16 +24,27 @@ export const Versus = ({ rows }) => {
   const max = Math.max(0.5, ...rows.map((r) => Math.abs(r.pct ?? 0)));
   return (
     <ul className="space-y-2.5">
-      {rows.map((r) => (
-        <li key={r.label} className="grid grid-cols-[3.5rem_minmax(0,1fr)_4rem] items-center gap-3">
-          <span className="text-[14px] font-semibold text-[var(--text)]">{r.label}</span>
-          <span className="relative h-2.5 rounded-full bg-[var(--surface-2)]" aria-hidden="true">
-            <span className="absolute inset-y-[-3px] left-1/2 w-px bg-[var(--border)]" />
-            {r.pct ? <span className={`absolute inset-y-0 rounded-full ${r.pct > 0 ? 'left-1/2 bg-[var(--gain)]' : 'right-1/2 bg-[var(--loss)]'}`} style={{ width: `${(Math.abs(r.pct) / max) * 50}%` }} /> : null}
-          </span>
-          <span className={`text-right text-[15px] font-semibold tabular-nums ${toneText(r.tone)}`}>{r.value}</span>
-        </li>
-      ))}
+      {rows.map((r) => {
+        const to = r.label === 'NIFTY' ? indexPath('^NSEI') : null;
+        const cells = (
+          <>
+            <span className="text-[14px] font-semibold text-[var(--text)]">{r.label}</span>
+            <span className="relative h-2.5 rounded-full bg-[var(--surface-2)]" aria-hidden="true">
+              <span className="absolute inset-y-[-3px] left-1/2 w-px bg-[var(--border)]" />
+              {r.pct ? <span className={`absolute inset-y-0 rounded-full ${r.pct > 0 ? 'left-1/2 bg-[var(--gain)]' : 'right-1/2 bg-[var(--loss)]'}`} style={{ width: `${(Math.abs(r.pct) / max) * 50}%` }} /> : null}
+            </span>
+            <span className={`shrink-0 text-right text-[15px] font-semibold tabular-nums ${toneText(r.tone)}`}>{r.value}</span>
+            {to ? <ChevronRight className="w-4 h-4 text-[var(--text-muted)]" aria-hidden="true" /> : <span aria-hidden="true" />}
+          </>
+        );
+        const cls = 'grid grid-cols-[3.5rem_minmax(0,1fr)_4rem_1rem] items-center gap-3';
+        return (
+          <li key={r.label}>
+            {to ? <Link to={to} viewTransition onClick={() => markNav('push')} className={`${cls} tap min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]`}>{cells}</Link>
+              : <div className={cls}>{cells}</div>}
+          </li>
+        );
+      })}
     </ul>
   );
 };

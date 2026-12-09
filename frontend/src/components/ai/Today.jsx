@@ -32,7 +32,7 @@ const Today = ({ log, plan, positions, onAllHoldings }) => {
   return (
     <div className="space-y-3">
       {plan.error ? <ErrorLine message="Couldn't load the AI's plan." onRetry={plan.retry} />
-        : !plan.loaded ? <Card><Skeleton rows={3} /></Card> : <PlanCard data={plan.data} open />}
+        : !plan.loaded ? <Card><Skeleton rows={3} /></Card> : <PlanCard data={plan.data} open tradeFor={(sym) => open[sym]?.id ?? null} />}
 
       {log.error ? <ErrorLine message="Couldn't load the AI's activity." onRetry={log.retry} />
         : !log.loaded ? <Card title="What it did today"><Skeleton rows={3} /></Card>
