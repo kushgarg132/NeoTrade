@@ -63,7 +63,7 @@ test('a failed holdings load shows ErrorLine + Retry, not the empty state', () =
 
 test('holdings rows never truncate the ticker or the verdict', () => {
   assert.doesNotMatch(holdings, /font-semibold text-\[var\(--text\)\] truncate/);
-  assert.match(holdings, /\{h\.verdict && <VerdictPill v=\{h\.verdict\} \/>\}/);
+  assert.match(holdings, /\{h\.verdict && <span[^\n]*><VerdictPill v=\{h\.verdict\} \/><\/span>\}/);
   assert.doesNotMatch(holdings, /VerdictPill[^\n]*truncate/);
 });
 

@@ -19,6 +19,7 @@ import { ImpactChips } from '../common/NewsImpacts';
 import api, { endpoints } from '../../utils/api';
 import { nextSort, sortHoldings, whyLine, dayFraction, allocation, MARKET_WHY } from '../../utils/money';
 import { stockPath } from '../../utils/stocks';
+import { markNav } from '../../utils/navDirection';
 import { formatDateTime, formatQuantity } from '../../utils/formatters';
 import { cn } from '../../utils/cn';
 import Badge, { Experimental } from '../ui/Badge';
@@ -99,12 +100,13 @@ const Row = ({ h, news, index, onActions }) => {
       {qty}{h.avg_price != null && <> @ <span className="private">{inr(h.avg_price)}</span></>}
     </>
   );
-  const extra = ((h.verdict || why !== MARKET_WHY) || news?.headline) && (
+  const hasWhy = why !== MARKET_WHY;
+  const extra = (h.verdict || hasWhy || news?.headline) && (
     <>
-      {(h.verdict || why !== MARKET_WHY) && (
-        <div className="flex items-center gap-2 min-w-0">
-          {h.verdict && <VerdictPill v={h.verdict} />}
-          {why !== MARKET_WHY && <span className="min-w-0 line-clamp-2 text-[12px] text-[var(--text-muted)]">{why}</span>}
+      {(h.verdict || hasWhy) && (
+        <div className="text-[12px] text-[var(--text-muted)] min-w-0">
+          {h.verdict && <span className="mr-2 inline-block align-middle"><VerdictPill v={h.verdict} /></span>}
+          {hasWhy && <span className="line-clamp-2 [overflow-wrap:anywhere]">{why}</span>}
         </div>
       )}
       {news?.headline && <ImpactChips impacts={news.impacts} className="mt-1" />}
@@ -119,16 +121,28 @@ const Row = ({ h, news, index, onActions }) => {
   const chip = <DeltaChip value={h.pnl ?? undefined} pct={h.pnl_pct ?? undefined} toggle />;
   const rise = { className: 'rise', style: { '--i': index } };
   if (mf) return <div {...rise}><ListRow title={h.name || h.symbol} sub={sub} extra={extra} right={right} aside={chip} /></div>;
+  // Stock row, three lines: logo + symbol ... value ... ⋯ / weight, qty, avg ... gain chip / verdict and why at full width.
+  // Logo and value share line 1 with the symbol; the chip is a button, so it sits beside the sub-line link, not inside it.
+  const link = 'tap min-w-0 flex-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-[8px]';
   return (
-    <div {...rise} className="rise flex items-center border-b border-[var(--border)] last:border-b-0 [&>a]:border-b-0">
-      <div className="min-w-0 flex-1">
-        <ListRow to={stockPath(h.symbol)} symbol={h.symbol} title={<span className="inline-flex items-center gap-1.5"><span className="break-words [overflow-wrap:anywhere]">{h.symbol}</span><NewsDot entry={news} />{newsToday(news) && <Badge kind={newsTone(news) === 'neg' ? 'alert' : 'neutral'}>News</Badge>}</span>}
-          sub={sub} extra={extra} right={right} aside={chip} />
+    <div {...rise} className="rise border-b border-[var(--border)] last:border-b-0 py-2">
+      <div className="flex items-center gap-1">
+        <Link to={stockPath(h.symbol)} viewTransition onClick={() => markNav('push')} className={`${link} flex min-h-11 items-center gap-3`}>
+          <StockIcon symbol={h.symbol} className="size-8 shrink-0" />
+          <span className="min-w-[4.5rem] flex-1 text-[15px] font-medium text-[var(--text)]"><span className="inline-flex flex-wrap items-center gap-x-1.5"><span className="[overflow-wrap:anywhere]">{h.symbol}</span><NewsDot entry={news} />{newsToday(news) && <Badge kind={newsTone(news) === 'neg' ? 'alert' : 'neutral'}>News</Badge>}</span></span>
+          <span className="private figure-md shrink-0 text-[15px] tabular-nums">{right}</span>
+        </Link>
+        <button type="button" aria-label={`${h.symbol}: actions`} onClick={() => onActions(h)}
+          className="tap inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[12px] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]">
+          <MoreHorizontal className="w-5 h-5" aria-hidden="true" />
+        </button>
       </div>
-      <button type="button" aria-label={`${h.symbol}: actions`} onClick={() => onActions(h)}
-        className="tap inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[12px] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]">
-        <MoreHorizontal className="w-5 h-5" aria-hidden="true" />
-      </button>
+      <div className="flex items-center gap-1 pl-11">
+        <Link to={stockPath(h.symbol)} viewTransition onClick={() => markNav('push')} className={`${link} text-[13px] text-[var(--text-muted)] [overflow-wrap:anywhere]`}>{sub}</Link>
+        <span className="shrink-0">{chip}</span>
+        <span className="w-11 shrink-0" aria-hidden="true" />
+      </div>
+      {extra && <div className="pl-11 pr-1 mt-1">{extra}</div>}
     </div>
   );
 };

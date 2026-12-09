@@ -26,13 +26,10 @@ const HoldingRow = ({ position: p, trade, planHolding, nextRebalance }) => {
     <>
       <ListRow
         to={trade ? aiTradePath(trade.id) : stockPath(p.symbol)}
-        title={<span className="flex items-center gap-2 min-w-0">
-          <span className="break-words [overflow-wrap:anywhere]">{p.symbol}</span>
-          {trade?.strategy && <span className="shrink-0 rounded-full bg-[var(--surface-2)] px-2 text-[12px] font-medium text-[var(--text-muted)]">{strategyName(trade.strategy)}</span>}
-        </span>}
+        title={<span className="break-words [overflow-wrap:anywhere]">{p.symbol}</span>}
         symbol={p.symbol}
         dense
-        sub={<span className="whitespace-nowrap">{p.quantity} @ <span className="private">{px(p.avg_price)}</span></span>}
+        sub={<>{p.quantity} @ <span className="private">{px(p.avg_price)}</span>{trade?.strategy && <span className="ml-2 inline-block rounded-full bg-[var(--surface-2)] px-2 text-[12px] font-medium">{strategyName(trade.strategy)}</span>}</>}
         right={known ? null : '–'}
         aside={known ? <span className={`shrink-0 rounded-[8px] ${flash}`}><DeltaChip toggle value={pnl} pct={(pnl / (p.quantity * p.avg_price || 1)) * 100} /></span> : null}
         rightTone="neutral"
