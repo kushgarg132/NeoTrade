@@ -16,7 +16,7 @@ const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 // fits where "+18.42T" spills into the next day.
 const cellFigure = new Intl.NumberFormat('en-IN', { notation: 'compact', maximumSignificantDigits: 2 });
 
-const MonthGrid = ({ month, byDay, selected, onSelect }) => {
+const MonthGrid = ({ month, byDay, selected, onSelect, direction = 0 }) => {
   const [year, m] = month.split('-').map(Number);
   const first = new Date(Date.UTC(year, m - 1, 1));
   const days = new Date(Date.UTC(year, m, 0)).getUTCDate();
@@ -28,7 +28,7 @@ const MonthGrid = ({ month, byDay, selected, onSelect }) => {
   ];
 
   return (
-    <div>
+    <div key={month} className={direction > 0 ? 'slide-next' : direction < 0 ? 'slide-prev' : undefined}>
       <div className="grid grid-cols-7 gap-1 mb-1">
         {WEEKDAYS.map((label, index) => (
           <span key={index} className={`${small} text-center`}>

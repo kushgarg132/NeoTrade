@@ -7,19 +7,22 @@ import Tabs, { useTabParam } from '../ui/Tabs';
 import Button from '../ui/Button';
 import Empty from '../ui/Empty';
 import ErrorLine from '../ui/ErrorLine';
+import StillLoading from '../ui/StillLoading';
+import ListRow from '../ui/ListRow';
 import Skeleton from '../ui/Skeleton';
 import Stat from '../ui/Stat';
-import { inr, tone } from '../ui/format';
+import { inr, tone, productLabel } from '../ui/format';
 import { toneText } from '../ui/tone';
 import { lean } from '../../utils/newsTrust';
 import { useNewsTrust } from '../../hooks/useNewsTrust';
 import GuardrailAlerts from '../journal/GuardrailAlerts';
 import BrokerPnl from '../dashboard/BrokerPnl';
 import LivePnl from '../journal/LivePnl';
-import TradeLedger from '../dashboard/TradeLedger';
 import MonthGrid from '../journal/MonthGrid';
 import AiSummary from '../ai/AiSummary';
-import { useLoad } from '../ideas/useLoad';
+import { useLoad } from '../../utils/useLoad';
+import { saveFailed } from '../../utils/notify';
+import { stockPath } from '../../utils/stocks';
 import { useReconnect, useTopic } from '../../hooks/useStream';
 import { useAccount } from '../../hooks/useAccount';
 import { monthKey, shiftMonth, monthLabel, todayIst } from '../../utils/months';
@@ -155,11 +158,46 @@ const MirrorCard = ({ mirror }) => {
   );
 };
 
+
+/** Orders a live strategy placed. A live trade's id is the ledger's, not a journal round trip's, so a row opens a round trip only when the data carries a journal id. */
+const OrdersCard = ({ trades }) => {
+  const [tab, setTab] = useState('OPEN');
+  const rows = trades.filter((t) => t.status === tab);
+  const count = (status) => trades.filter((t) => t.status === status).length;
+  return (
+    <Card title="Orders placed from NeoTrade">
+      <div className="mb-2">
+        <Tabs tabs={[{ id: 'OPEN', label: `Active ${count('OPEN')}` }, { id: 'CLOSED', label: `Completed ${count('CLOSED')}` }]} value={tab} onChange={setTab} label="Order status" />
+      </div>
+      {rows.length === 0 ? (
+        <Empty title={tab === 'OPEN' ? 'No open positions' : 'Nothing closed yet'} body={tab === 'OPEN' ? 'Orders show here as they fill.' : 'Round trips show here once a position returns to flat.'} />
+      ) : (
+        <ul>
+          {rows.map((t) => {
+            const value = tab === 'OPEN' ? (t.quantity && t.entry_price ? t.quantity * t.entry_price : 0) : t.realized_pnl;
+            const product = productLabel(t.product || (t.mode === 'INTRADAY' ? 'MIS' : 'CNC'));
+            return (
+              <li key={t.id}>
+                <ListRow
+                  symbol={t.symbol} title={t.symbol}
+                  to={t.round_trip_id ? roundTripPath(t.round_trip_id) : stockPath(t.symbol)}
+                  sub={`${product} · ${tab === 'OPEN' ? `${t.side} ${formatQuantity(t.quantity)} @ ${inr(t.entry_price)}` : `${inr(t.entry_price)} to ${inr(t.exit_price)}`}`}
+                  right={value ? inr(value, { sign: tab === 'CLOSED' }) : undefined}
+                  rightTone={tab === 'CLOSED' ? tone(value) : 'neutral'}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
+  );
+};
+
 const JournalTab = ({ onImport }) => {
   const [sub, setSub] = useTabParam(SUBTAB_IDS, 'trades', 'jtab');
-  const [data, setData] = useState(null);
-  const [error, setError] = useState(null);
-  const [month, setMonth] = useState(null);
+  const [picked, setMonth] = useState(null);
+  const [dir, setDir] = useState(0);
   const [selectedDay, setSelectedDay] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
@@ -170,27 +208,11 @@ const JournalTab = ({ onImport }) => {
   // Read only when the Habits tab is open: the weekly paragraph a job wrote.
   const words = useLoad(useCallback(() => (habits ? api.get(endpoints.summaries.habits).then((r) => r.data) : Promise.resolve(null)), [habits]));
 
-  const load = (stale = () => false) =>
-    api
-      .get(endpoints.journal.get, { params: { account } })
-      .then((res) => {
-        if (stale()) return;
-        setData(res.data);
-        setError(null);
-        setMonth((current) => {
-          if (current) return current;
-          const last = res.data.calendar[res.data.calendar.length - 1];
-          return monthKey(last ? last.day : todayIst());
-        });
-      })
-      .catch((err) => setError(err?.response?.data?.detail || 'Could not load the journal.'));
-  useEffect(() => {
-    if (!account) return undefined;
-    let gone = false;
-    load(() => gone);
-    return () => { gone = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [account]);
+  const journal = useLoad(useCallback(() => (account ? api.get(endpoints.journal.get, { params: { account } }).then((r) => r.data) : new Promise(() => {})), [account]));
+  const { data, reload } = journal;
+  const error = journal.error;
+  const lastDay = data?.calendar[data.calendar.length - 1];
+  const month = picked || (data ? monthKey(lastDay ? lastDay.day : todayIst()) : null);
 
   // Real orders a live strategy placed; only shown when one exists.
   const [liveTrades, setLiveTrades] = useState([]);
@@ -212,8 +234,8 @@ const JournalTab = ({ onImport }) => {
     setBusy(true);
     setMessage(null);
     request()
-      .then((res) => { setMessage(describe(res.data)); return load(); })
-      .catch((err) => setMessage(err?.response?.data?.detail || 'That did not work.'))
+      .then((res) => { setMessage(describe(res.data)); reload(); })
+      .catch((err) => { setMessage(err?.response?.data?.detail || 'That did not work.'); saveFailed('the import'); })
       .finally(() => setBusy(false));
   };
   const sync = () =>
@@ -272,7 +294,7 @@ const JournalTab = ({ onImport }) => {
       <input ref={fileInput} type="file" accept=".csv,text/csv" className="hidden" onChange={importCsv} />
     </div>
   );
-  const stepMonth = (by) => { setMonth(shiftMonth(month, by)); setSelectedDay(null); };
+  const stepMonth = (by) => { setDir(by); setMonth(shiftMonth(month, by)); setSelectedDay(null); };
   const stepBtn = 'min-h-11 min-w-11 inline-flex items-center justify-center text-[var(--text-muted)]';
 
   return (
@@ -285,15 +307,15 @@ const JournalTab = ({ onImport }) => {
       <GuardrailAlerts />
       <Tabs tabs={SUBTABS} value={sub} onChange={setSub} label="Journal sections" />
 
-      {!data && !error && <Card><Skeleton rows={6} /></Card>}
-      {error && <Card title="Journal"><ErrorLine message={error} onRetry={() => load()} /></Card>}
+      {journal.loading && !data && <Card><Skeleton rows={6} />{journal.slow && <StillLoading onRetry={reload} />}</Card>}
+      {error && <Card title="Journal"><ErrorLine message="Couldn't load your journal." onRetry={reload} /></Card>}
 
       {trades && (
         <>
           <div className="private space-y-4">
-            <BrokerPnl journal={data} loading={!data && !error} error={error} />
+            <BrokerPnl journal={data} loading={journal.loading} error={error ? "Couldn't load your journal." : null} />
             <LivePnl live={livePnl} />
-            {liveTrades.length > 0 && <TradeLedger title="Orders placed from NeoTrade" trades={liveTrades} loading={false} error={null} />}
+            {liveTrades.length > 0 && <OrdersCard trades={liveTrades} />}
           </div>
           {data && (
             <Card title="Journal" action={actions}>
@@ -311,7 +333,7 @@ const JournalTab = ({ onImport }) => {
                     <span className="text-[15px] font-semibold text-[var(--text)]">{monthLabel(month)}</span>
                     <button type="button" className={stepBtn} onClick={() => stepMonth(1)} aria-label="Next month"><ChevronRight size={18} /></button>
                   </div>
-                  <MonthGrid month={month} byDay={byDay} selected={selectedDay} onSelect={setSelectedDay} />
+                  <MonthGrid direction={dir} month={month} byDay={byDay} selected={selectedDay} onSelect={setSelectedDay} />
                   <div className="grid grid-cols-3 gap-3 mt-4">
                     <Stat label={`${monthLabel(month)}`} value={inr(monthTotal.pnl, { sign: true })} delta={`${monthTotal.trips} closed`} tone={tone(monthTotal.pnl)} />
                     <Stat label="All time" value={inr(summary.pnl, { sign: true })} tone={tone(summary.pnl)} />
