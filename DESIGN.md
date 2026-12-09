@@ -99,8 +99,27 @@ inactive = `--text-muted`, `--surface` bar with `--border` line).
 
 ## Motion (CSS, no library)
 
-`.tap` press (scale .98, 120 ms) on rows, buttons and linked cards; Hero count-up 0 to value over 600 ms on first
-mount only; `.fade-in` 150 ms on tab panels. All off under `prefers-reduced-motion: reduce`.
+Tokens in `index.css`: `--dur-1` 150ms (press, fade, small state), `--dur-2` 200ms (tab panel, toast, list item),
+`--dur-3` 250ms (sheet, route); `--ease-out` `cubic-bezier(.2, .8, .2, 1)` (enter, no overshoot), `--ease-in`
+`cubic-bezier(.4, 0, 1, 1)` (exit). Only `transform` and `opacity` animate. Under `prefers-reduced-motion: reduce`
+everything is off, including view transitions.
+
+| Motion | What moves | Duration / easing | Class |
+|---|---|---|---|
+| Press | `scale(.98)` | `--dur-1` | `.tap` |
+| Push to detail / back | old page fades and slides 24px out, new in from 24px (mirrored on back) | `--dur-3` ease-out | `html[data-nav="push"\|"back"]` |
+| Tab switch | crossfade only | `--dur-3` | `html[data-nav="tab"]` |
+| Tab panel | `opacity 0 to 1, y 4px to 0` | `--dur-2` | `.panel-in` |
+| Sheet | phone `y 100% to 0` (`--dur-3` in, `--dur-2` ease-in out); desktop `opacity`, `scale .97 to 1` | see left | `.sheet` (`<dialog>`), `.sheet-pop` (div overlay) |
+| Row expand | `opacity 0 to 1, y -4px to 0` | `--dur-1` | `.expand-in` |
+| Chevron | `rotate 0 to 180deg` | `--dur-2` | `.chev` |
+| List first load | `opacity`, `y 6px to 0`, 24 ms stagger via `--i`, max 8 rows | `--dur-2` | `.rise` |
+| Live flash | pseudo-element `--gain-soft` / `--loss-soft` tint, `opacity 0 to 1 to 0` | 300 ms | `.flash-gain`, `.flash-loss` |
+| Toast | `y 8px to 0`, `opacity` | `--dur-2` | `.toast-in` |
+| Month grid | `x +-16px to 0`, `opacity` | `--dur-2` | `.slide-next`, `.slide-prev` |
+
+Hero count-up (600 ms, first mount only), `.fade-in`, `.ai-rise` and the Skeleton pulse are unchanged.
+No `motion` package: CSS, `<dialog>` and View Transitions cover it.
 
 ## Rules
 
@@ -112,3 +131,5 @@ mount only; `.fade-in` 150 ms on tab panels. All off under `prefers-reduced-moti
   theme is set in Settings.
 - Colour is never the only carrier of meaning: gains and losses carry a sign; heat cells print their signed %;
   charts with 2+ series show a legend (light-mode chart slots 3-5 sit below 3:1 on white).
+- A number never truncates; its label does.
+- A row is a link or static, never half.

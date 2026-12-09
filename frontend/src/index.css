@@ -486,7 +486,12 @@ html[data-private="on"] :is(.private .figure-md, .private .figure-lg, .private.f
 .badge-paper { color: var(--stamp); border-style: dashed; }
 
 /* Motion: CSS only. */
-.tap { transition: transform 120ms ease-out; }
+:root {
+  --dur-1: 150ms; --dur-2: 200ms; --dur-3: 250ms;
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-in: cubic-bezier(.4, 0, 1, 1);
+}
+.tap { transition: transform var(--dur-1) var(--ease-out); }
 .tap:active { transform: scale(.98); }
 @keyframes nt-fade { from { opacity: 0; } to { opacity: 1; } }
 .fade-in { animation: nt-fade 150ms ease-out; }
@@ -494,6 +499,69 @@ html[data-private="on"] :is(.private .figure-md, .private .figure-lg, .private.f
 @keyframes nt-rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .ai-rise { animation: nt-rise 220ms ease-out both; }
 .ai-section > summary::-webkit-details-marker { display: none; }
+/* Motion utilities (transform and opacity only). */
+@keyframes nt-panel { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.panel-in { animation: nt-panel var(--dur-2) var(--ease-out) both; }
+@keyframes nt-rise-6 { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.rise { animation: nt-rise-6 var(--dur-2) var(--ease-out) both; animation-delay: calc(min(var(--i, 0), 7) * 24ms); }
+@keyframes nt-expand { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.expand-in { animation: nt-expand var(--dur-1) var(--ease-out) both; }
+.chev { transition: transform var(--dur-2) var(--ease-out); }
+[aria-expanded=true] .chev, .chev.open { transform: rotate(180deg); }
+@keyframes nt-flash { 0%, 100% { opacity: 0; } 30% { opacity: 1; } }
+.flash-gain, .flash-loss { position: relative; }
+.flash-gain::after, .flash-loss::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  opacity: 0; animation: nt-flash 300ms ease-out;
+}
+.flash-gain::after { background: var(--gain-soft); }
+.flash-loss::after { background: var(--loss-soft); }
+@keyframes nt-sheet-up { from { transform: translateY(100%); } }
+.sheet-pop { animation: nt-sheet-up var(--dur-3) var(--ease-out) both; }
+@media (min-width: 640px) { .sheet-pop { animation: nt-panel var(--dur-2) var(--ease-out) both; } }
+@keyframes nt-slide-next { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+@keyframes nt-slide-prev { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+.slide-next { animation: nt-slide-next var(--dur-2) var(--ease-out) both; }
+.slide-prev { animation: nt-slide-prev var(--dur-2) var(--ease-out) both; }
+@keyframes nt-toast { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.toast-in { animation: nt-toast var(--dur-2) var(--ease-out) both; }
+.edge-fade { mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+
+/* Bottom sheet on a <dialog>: entry via @starting-style, exit via discrete display/overlay transitions. */
+.sheet {
+  transform: translateY(100%);
+  transition: transform var(--dur-2) var(--ease-in), display var(--dur-2) allow-discrete, overlay var(--dur-2) allow-discrete;
+}
+.sheet[open] {
+  transform: none;
+  transition: transform var(--dur-3) var(--ease-out), display var(--dur-3) allow-discrete, overlay var(--dur-3) allow-discrete;
+}
+@starting-style { .sheet[open] { transform: translateY(100%); } }
+.sheet::backdrop {
+  background: rgb(0 0 0 / .5); opacity: 0;
+  transition: opacity var(--dur-2) var(--ease-in), display var(--dur-2) allow-discrete, overlay var(--dur-2) allow-discrete;
+}
+.sheet[open]::backdrop { opacity: 1; transition-duration: var(--dur-3), var(--dur-3), var(--dur-3); }
+@starting-style { .sheet[open]::backdrop { opacity: 0; } }
+@media (min-width: 640px) {
+  .sheet { transform: scale(.97); opacity: 0; transition: transform var(--dur-2) var(--ease-in), opacity var(--dur-2) var(--ease-in), display var(--dur-2) allow-discrete, overlay var(--dur-2) allow-discrete; }
+  .sheet[open] { transform: none; opacity: 1; transition: transform var(--dur-2) var(--ease-out), opacity var(--dur-2) var(--ease-out), display var(--dur-2) allow-discrete, overlay var(--dur-2) allow-discrete; }
+  @starting-style { .sheet[open] { transform: scale(.97); opacity: 0; } }
+}
+
+/* Route changes: React Router's viewTransition prop; html[data-nav] says which way. */
+@keyframes nt-vt-out-left { to { opacity: 0; transform: translateX(-24px); } }
+@keyframes nt-vt-in-right { from { opacity: 0; transform: translateX(24px); } }
+@keyframes nt-vt-out-right { to { opacity: 0; transform: translateX(24px); } }
+@keyframes nt-vt-in-left { from { opacity: 0; transform: translateX(-24px); } }
+@keyframes nt-vt-out { to { opacity: 0; } }
+@keyframes nt-vt-in { from { opacity: 0; } }
+html[data-nav="push"]::view-transition-old(root) { animation: nt-vt-out-left var(--dur-3) var(--ease-out) both; }
+html[data-nav="push"]::view-transition-new(root) { animation: nt-vt-in-right var(--dur-3) var(--ease-out) both; }
+html[data-nav="back"]::view-transition-old(root) { animation: nt-vt-out-right var(--dur-3) var(--ease-out) both; }
+html[data-nav="back"]::view-transition-new(root) { animation: nt-vt-in-left var(--dur-3) var(--ease-out) both; }
+html[data-nav="tab"]::view-transition-old(root) { animation: nt-vt-out var(--dur-3) var(--ease-out) both; }
+html[data-nav="tab"]::view-transition-new(root) { animation: nt-vt-in var(--dur-3) var(--ease-out) both; }
 .hero-num {
   font-size: var(--fs-44);
   font-weight: 800;
@@ -506,4 +574,5 @@ html[data-private="on"] :is(.private .figure-md, .private .figure-lg, .private.f
     transition: none !important;
     animation: none !important;
   }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
