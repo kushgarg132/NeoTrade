@@ -142,7 +142,7 @@ const IndexNews = ({ ticker }) => {
 const Stat = ({ label, value, delta }) => (
   <div className="min-w-0">
     <div className="text-[13px] text-[var(--text-muted)]">{label}</div>
-    <div className="text-[17px] font-semibold tabular-nums text-[var(--text)] truncate">{value}</div>
+    <div className="text-[17px] font-semibold tabular-nums text-[var(--text)] break-words [overflow-wrap:anywhere]">{value}</div>
     {delta != null && <div className="text-[13px] tabular-nums">{delta}</div>}
   </div>
 );

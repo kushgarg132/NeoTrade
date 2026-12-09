@@ -19,7 +19,7 @@ export const Sheet = ({ title, meta, actions, children, className, bodyClassName
       <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 pt-4">
         <div className="flex items-baseline gap-3 min-w-0">
           {title && <h2 className="text-[15px] font-semibold text-[var(--text)] shrink-0">{title}</h2>}
-          {meta && <span className="doc-meta truncate min-w-0">{meta}</span>}
+          {meta && <span className="doc-meta break-words [overflow-wrap:anywhere] min-w-0">{meta}</span>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2 max-w-full">{actions}</div>}
       </header>
@@ -55,7 +55,7 @@ export const Scrip = ({ symbol: raw, children, className, icon = true }) => {
       {icon ? (
         <>
           <StockIcon symbol={symbol} />
-          <span className="min-w-0 truncate">{label}</span>
+          <span className="min-w-0 break-words [overflow-wrap:anywhere]">{label}</span>
         </>
       ) : (
         label
@@ -70,7 +70,7 @@ export const Field = ({ label, value, tone, className }) => (
     <div className="field-label mb-1">{label}</div>
     <div
       className={cn(
-        'figure-md text-sm truncate',
+        'figure-md text-sm break-words [overflow-wrap:anywhere]',
         tone === 'up' && 'text-up',
         tone === 'down' && 'text-down',
         tone === 'stamp' && 'text-[var(--accent)]'

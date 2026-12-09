@@ -30,8 +30,8 @@ const LossSub = ({ h, entry }) => {
   const cause = lossCause(entry);
   return (
     <>
-      <span className="block truncate">{`${formatQuantity(h.qty)} · loss ${inr(h.loss)}`}</span>
-      <span className={`block truncate ${cause.news ? 'text-[var(--loss)]' : ''}`} title={cause.text}>{cause.text}</span>
+      <span className="block break-words [overflow-wrap:anywhere]">{`${formatQuantity(h.qty)} · loss ${inr(h.loss)}`}</span>
+      <span className={`block break-words [overflow-wrap:anywhere] ${cause.news ? 'text-[var(--loss)]' : ''}`} title={cause.text}>{cause.text}</span>
       {cause.news && <ImpactChips impacts={entry.impacts} className="mt-0.5" />}
     </>
   );

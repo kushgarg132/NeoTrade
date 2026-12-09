@@ -81,7 +81,7 @@ const LabRuns = () => {
                            checked={on} disabled={!on && picked.length === 2} onChange={() => toggle(r.id)} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-[15px] font-medium text-[var(--text)] truncate">{r.name}</span>
+                        <span className="text-[15px] font-medium text-[var(--text)] break-words [overflow-wrap:anywhere]">{r.name}</span>
                         <Badge>{r.kind}</Badge>
                       </div>
                       <div className="text-[12px] text-[var(--text-muted)]">

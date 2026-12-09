@@ -97,7 +97,7 @@ const Item = ({ item, open, onToggle, onSave, ...editor }) => {
             {item.effort && <span className="rounded-full bg-[var(--surface-2)] px-1.5 font-semibold">{item.effort}</span>}
             {stageTime(item) && <span className="tabular-nums">{stageTime(item)}</span>}
           </span>
-          {!open && item.why && <span className="mt-1 block line-clamp-1 text-[13px] text-[var(--text-muted)]">{item.why}</span>}
+          {!open && item.why && <span className="mt-1 block line-clamp-2 text-[13px] text-[var(--text-muted)]">{item.why}</span>}
         </button>
         {next && (
           <button type="button" onClick={() => onSave({ status: next.to })} aria-label={`Move to ${STAGE_LABEL[next.to]}`}

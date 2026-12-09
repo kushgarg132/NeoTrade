@@ -51,11 +51,11 @@ const Row = ({ s, entry, editing, onRemove }) => {
       <div className="min-w-0 flex-1">
         <Link to={stockPath(s.symbol)} className="tap -mx-2 block rounded-[12px] px-2 py-1 hover:bg-[var(--surface-2)] active:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]">
           <div className="flex items-baseline justify-between gap-3">
-            <span className="flex min-w-0 items-center gap-2"><StockIcon symbol={s.symbol} className="size-6" /><span className="min-w-0 truncate text-[17px] font-bold tracking-[-0.01em] text-[var(--text)]">{bareSymbol(s.symbol)}</span></span>
+            <span className="flex min-w-0 items-center gap-2"><StockIcon symbol={s.symbol} className="size-6" /><span className="min-w-0 break-words [overflow-wrap:anywhere] text-[17px] font-bold tracking-[-0.01em] text-[var(--text)]">{bareSymbol(s.symbol)}</span></span>
             <span className="shrink-0 text-[17px] font-semibold tabular-nums text-[var(--text)]">{s.error ? '—' : price(s.current_price)}</span>
           </div>
           <div className="mt-0.5 flex items-center justify-between gap-3">
-            <span className="min-w-0 truncate text-[13px] text-[var(--text-muted)]">{s.error ? 'Quote unavailable' : name}</span>
+            <span className="min-w-0 break-words [overflow-wrap:anywhere] text-[13px] text-[var(--text-muted)]">{s.error ? 'Quote unavailable' : name}</span>
             {move != null && (
               <span className={`shrink-0 inline-flex items-center gap-0.5 rounded-full px-2 min-h-6 text-[13px] font-semibold tabular-nums ${toneText(tone(move))}`}
                 style={{ background: `var(${move > 0 ? '--gain-soft' : move < 0 ? '--loss-soft' : '--surface-2'})` }}>

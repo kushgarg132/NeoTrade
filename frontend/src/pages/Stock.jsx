@@ -158,7 +158,7 @@ const Stock = () => {
       <PageHeader title={(
         <span className="flex items-center gap-2.5 min-w-0">
           <StockIcon symbol={symbol} className="size-8 rounded-[8px] p-0.5" />
-          <span className="truncate">{symbol}</span>
+          <span className="break-words [overflow-wrap:anywhere]">{symbol}</span>
         </span>
       )} back />
 

@@ -104,7 +104,7 @@ const Row = ({ h, news, index, onActions }) => {
       {(h.verdict || why !== MARKET_WHY) && (
         <div className="flex items-center gap-2 min-w-0">
           {h.verdict && <VerdictPill v={h.verdict} />}
-          {why !== MARKET_WHY && <span className="min-w-0 truncate text-[12px] text-[var(--text-muted)]">{why}</span>}
+          {why !== MARKET_WHY && <span className="min-w-0 line-clamp-2 text-[12px] text-[var(--text-muted)]">{why}</span>}
         </div>
       )}
       {news?.headline && <ImpactChips impacts={news.impacts} className="mt-1" />}
@@ -122,7 +122,7 @@ const Row = ({ h, news, index, onActions }) => {
   return (
     <div {...rise} className="rise flex items-center border-b border-[var(--border)] last:border-b-0 [&>a]:border-b-0">
       <div className="min-w-0 flex-1">
-        <ListRow to={stockPath(h.symbol)} symbol={h.symbol} title={<span className="inline-flex items-center gap-1.5"><span className="truncate">{h.symbol}</span><NewsDot entry={news} />{newsToday(news) && <Badge kind={newsTone(news) === 'neg' ? 'alert' : 'neutral'}>News</Badge>}</span>}
+        <ListRow to={stockPath(h.symbol)} symbol={h.symbol} title={<span className="inline-flex items-center gap-1.5"><span className="break-words [overflow-wrap:anywhere]">{h.symbol}</span><NewsDot entry={news} />{newsToday(news) && <Badge kind={newsTone(news) === 'neg' ? 'alert' : 'neutral'}>News</Badge>}</span>}
           sub={sub} extra={extra} right={right} aside={chip} />
       </div>
       <button type="button" aria-label={`${h.symbol}: actions`} onClick={() => onActions(h)}
@@ -147,7 +147,7 @@ const Allocation = ({ rows }) => {
         {parts.map((p, i) => (
           <span key={p.label} className="inline-flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full" style={{ background: color(i, i === parts.length - 1) }} aria-hidden="true" />
-            <span className="max-w-[9rem] truncate">{p.label}</span> <span className="private">{p.pct.toFixed(0)}%</span>
+            <span className="max-w-[9rem] break-words [overflow-wrap:anywhere]">{p.label}</span> <span className="private">{p.pct.toFixed(0)}%</span>
           </span>
         ))}
       </div>

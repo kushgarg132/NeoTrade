@@ -72,7 +72,7 @@ const Fundamentals = ({ company: c, currency }) => {
         <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-4">
           {key.map(([label, value]) => (
             <div key={label} className="py-1.5 border-b border-[var(--border)] min-w-0">
-              <dt className="text-[13px] text-[var(--text-muted)] truncate">{label}</dt>
+              <dt className="text-[13px] text-[var(--text-muted)] break-words [overflow-wrap:anywhere]">{label}</dt>
               <dd className="tabular-nums text-[15px] font-medium text-[var(--text)]">{value}</dd>
             </div>
           ))}
@@ -98,7 +98,7 @@ const Fundamentals = ({ company: c, currency }) => {
             <dl className="grid grid-cols-2 gap-x-4">
               {rows.map(([label, value]) => (
                 <div key={label} className="py-1.5 border-b border-[var(--border)] min-w-0">
-                  <dt className="text-[13px] text-[var(--text-muted)] truncate">{label}</dt>
+                  <dt className="text-[13px] text-[var(--text-muted)] break-words [overflow-wrap:anywhere]">{label}</dt>
                   <dd className="tabular-nums text-[15px] font-medium text-[var(--text)]">{value ?? '—'}</dd>
                 </div>
               ))}

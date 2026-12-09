@@ -21,7 +21,7 @@ const PageHeader = ({ title, back, backLabel, right }) => {
           else navigate(step, { replace: true, viewTransition: true });
         }}>{inner}</button>
       )}
-      <h1 className="flex-1 min-w-0 truncate text-[22px] leading-7 font-bold tracking-[-0.02em] text-[var(--text)]">{title}</h1>
+      <h1 className="flex-1 min-w-0 break-words [overflow-wrap:anywhere] text-[22px] leading-7 font-bold tracking-[-0.02em] text-[var(--text)]">{title}</h1>
       {right}
     </div>
   );

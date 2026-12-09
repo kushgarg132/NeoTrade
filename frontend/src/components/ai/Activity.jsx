@@ -29,7 +29,7 @@ export const Item = ({ r, trades }) => {
       <span aria-hidden="true" className={`mt-[7px] w-2 h-2 shrink-0 rounded-full ${DOT[r.status] || 'bg-[var(--text-muted)]'}`} />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-3">
-          <span className="min-w-0 truncate text-[15px] text-[var(--text)]">
+          <span className="min-w-0 break-words [overflow-wrap:anywhere] text-[15px] text-[var(--text)]">
             <span className="sr-only">{WORD[r.status] || r.status}: </span>
             <span className={r.status === 'REFUSED' ? 'text-[var(--text-muted)]' : 'font-semibold'}>{r.side} {r.quantity} {r.symbol}</span>
             {live && <span className="ml-2 align-middle"><Badge kind="live">Live</Badge></span>}
@@ -57,7 +57,7 @@ export const Day = ({ label, list, fold, trades }) => {
           <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)}
             className="tap mt-1 flex w-full min-h-11 items-center gap-2 rounded-[12px] text-left text-[14px] text-[var(--text-muted)] hover:text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]">
             <ChevronRight className={`w-4 h-4 shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden="true" />
-            <span className="min-w-0 truncate"><span className="font-semibold">{f.refused.length} refused</span>{f.reason && ` · ${f.reason}${f.reasonCount < f.refused.length ? ' and others' : ''}`}</span>
+            <span className="min-w-0 break-words [overflow-wrap:anywhere]"><span className="font-semibold">{f.refused.length} refused</span>{f.reason && ` · ${f.reason}${f.reasonCount < f.refused.length ? ' and others' : ''}`}</span>
           </button>
           {open && <ul className="fade-in">{f.refused.map((r, i) => <Item key={`${r.at}-r${i}`} r={r} trades={trades} />)}</ul>}
         </>

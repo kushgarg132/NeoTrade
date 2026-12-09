@@ -40,7 +40,7 @@ const DetailsTab = ({ mine, quick, reloadQuick }) => {
               {numbers.map(([label, value, t]) => (
                 <div key={label} className="min-w-0">
                   <div className="text-[13px] text-[var(--text-muted)]">{label}</div>
-                  <div className={`private text-[15px] font-semibold tabular-nums truncate ${toneText(t)}`}>{value}</div>
+                  <div className={`private text-[15px] font-semibold tabular-nums break-words [overflow-wrap:anywhere] ${toneText(t)}`}>{value}</div>
                 </div>
               ))}
             </div>

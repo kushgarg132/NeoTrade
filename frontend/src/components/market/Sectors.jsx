@@ -117,7 +117,7 @@ const Row = ({ s, maxAbs, by }) => {
     <li>
       <Link to={sectorPath(s.sector)} title={s.sector}
         className="tap -mx-2 grid min-h-11 grid-cols-[minmax(0,1fr)_minmax(48px,20%)_52px_36px] sm:grid-cols-[220px_minmax(0,1fr)_64px_56px] items-center gap-x-2.5 sm:gap-x-3 rounded-[12px] px-2 py-1.5 hover:bg-[var(--surface-2)] active:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]">
-        <span className="min-w-0 truncate text-[14px] sm:text-[15px] font-medium text-[var(--text)]">
+        <span className="min-w-0 break-words [overflow-wrap:anywhere] text-[14px] sm:text-[15px] font-medium text-[var(--text)]">
           {short ? <><span className="sm:hidden">{short}</span><span className="hidden sm:inline">{s.sector}</span></> : s.sector}
         </span>
         <MoveBar value={s.change_pct} maxAbs={maxAbs} />
@@ -145,7 +145,7 @@ const Extreme = ({ m, high }) => {
         <StockIcon symbol={m.symbol} className="size-8" />
         <div className="min-w-0 flex-1">
           <div className="text-[15px] font-semibold text-[var(--text)]">{m.symbol}</div>
-          <div className="text-[13px] text-[var(--text-muted)] truncate">
+          <div className="text-[13px] text-[var(--text-muted)] break-words [overflow-wrap:anywhere]">
             {gap < 0.0005 ? `At its 52-week ${high ? 'high' : 'low'}` : `${pct(gap, { dp: 1 })} ${high ? 'under' : 'above'} its 52-week ${high ? 'high' : 'low'}`} · {m.sector}
           </div>
         </div>

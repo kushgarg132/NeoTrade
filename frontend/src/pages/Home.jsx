@@ -165,7 +165,7 @@ const MemberHome = () => {
               <div className="flex items-center gap-2 text-[15px] font-semibold text-[var(--text)]">
                 AI account <Badge kind={today.autopilot?.live ? 'live' : 'paper'}>{today.autopilot?.live ? 'Live' : 'Paper'}</Badge>
               </div>
-              <div className="text-[13px] tabular-nums text-[var(--text-muted)] truncate">
+              <div className="text-[13px] tabular-nums text-[var(--text-muted)] break-words [overflow-wrap:anywhere]">
                 {today.autopilot ? `Autopilot ${aiOn ? 'on' : 'off'}` : 'Autopilot unknown'}
                 {h.ai.value !== '—' && <> · <span className="private">{h.ai.value}</span> · <span className={toneText(h.ai.subTone)}>{h.ai.sub}</span></>}
                 {failed.ai && ` · ${REFRESH_FAILED.text}`}

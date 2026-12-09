@@ -87,7 +87,7 @@ const AiTrade = () => {
   return (
     <Layout>
       <PageHeader
-        title={<Link to={stockPath(t.symbol)} className="flex min-w-0 items-center gap-2.5"><StockIcon symbol={t.symbol} className="size-8 rounded-[8px] p-0.5" /><span className="truncate">{t.symbol} · {t.side}</span></Link>}
+        title={<Link to={stockPath(t.symbol)} className="flex min-w-0 items-center gap-2.5"><StockIcon symbol={t.symbol} className="size-8 rounded-[8px] p-0.5" /><span className="break-words [overflow-wrap:anywhere]">{t.symbol} · {t.side}</span></Link>}
         back={t.strategy ? strategyPath(t.strategy) : '/ai'}
         backLabel={t.strategy ? strategyName(t.strategy) : 'AI'}
         right={t.venue === 'live' ? <Badge kind="live">Live</Badge> : <Badge kind="paper">Paper</Badge>}

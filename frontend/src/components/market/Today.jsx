@@ -85,7 +85,7 @@ const Spark = ({ ticker, up }) => {
 
 const IndexTile = ({ i }) => (
   <Link to={indexPath(i.symbol)} aria-label={`${i.name}, ${num(i.value)}, ${pct(i.percent / 100, { sign: true })}`} className="tap block min-h-[88px] rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-3 hover:bg-[var(--surface-2)] active:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]">
-    <div className="truncate text-[13px] font-medium text-[var(--text-muted)]">{i.name}</div>
+    <div className="break-words [overflow-wrap:anywhere] text-[13px] font-medium text-[var(--text-muted)]">{i.name}</div>
     <div className="mt-1 text-[17px] font-bold tabular-nums text-[var(--text)]">{num(i.value)}</div>
     <div className={`text-[13px] font-semibold tabular-nums ${toneText(tone(i.percent))}`}>{pct(i.percent / 100, { sign: true })}</div>
     <Spark ticker={i.symbol} up={!(i.percent < 0)} />

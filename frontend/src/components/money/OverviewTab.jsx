@@ -65,7 +65,7 @@ const Drivers = ({ drivers }) => {
           {rows.map((r) => (
             <li key={r.symbol}>
               <Link to={stockPath(r.symbol)} className="tap -mx-2 grid min-h-10 grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)_5.5rem] items-center gap-3 rounded-[10px] px-2 hover:bg-[var(--surface-2)]">
-                <span className="flex min-w-0 items-center gap-1.5"><StockIcon symbol={r.symbol} /><span className="truncate text-[14px] font-medium text-[var(--text)]">{r.symbol}</span></span>
+                <span className="flex min-w-0 items-center gap-1.5"><StockIcon symbol={r.symbol} /><span className="break-words [overflow-wrap:anywhere] text-[14px] font-medium text-[var(--text)]">{r.symbol}</span></span>
                 <span className="relative h-2 rounded-full bg-[var(--surface-2)]" aria-hidden="true">
                   <span className="absolute inset-y-[-3px] left-1/2 w-px bg-[var(--border)]" />
                   <span className={`absolute inset-y-0 rounded-full ${r.contribution >= 0 ? 'left-1/2 bg-[var(--gain)]' : 'right-1/2 bg-[var(--loss)]'}`} style={{ width: `${r.share * 50}%` }} />
@@ -127,7 +127,7 @@ const Mix = ({ mix, holdings }) => {
             const on = open === x.sector;
             const line = (
               <>
-                <span className="truncate text-[var(--text)]">{x.sector}{rows.length > 0 && <span className="text-[var(--text-muted)]"> · {rows.length}</span>}</span>
+                <span className="break-words [overflow-wrap:anywhere] text-[var(--text)]">{x.sector}{rows.length > 0 && <span className="text-[var(--text-muted)]"> · {rows.length}</span>}</span>
                 <span className="h-1.5 rounded-full bg-[var(--surface-2)]" aria-hidden="true"><span className="block h-1.5 rounded-full bg-[var(--accent)]" style={{ width: `${(x.pct / max) * 100}%` }} /></span>
                 <span className="text-right tabular-nums text-[var(--text-muted)]">{Math.round(x.pct)}%</span>
                 {rows.length > 0 ? <ChevronDown className="chev w-4 h-4 text-[var(--text-muted)]" aria-hidden="true" /> : <span />}

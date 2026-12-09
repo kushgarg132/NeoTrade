@@ -29,7 +29,7 @@ const day = (d) => new Date(`${String(d).slice(0, 10)}T00:00:00`).toLocaleDateSt
  *  A pick (`to`) opens its idea; a forward record has no idea page, so its row stays static. */
 const Line = ({ symbol, title, sub, net, excess, tag, to, index }) => (
   <li className="rise" style={{ '--i': index }}>
-    <ListRow symbol={symbol} to={to} title={<span className="flex items-center gap-2 min-w-0"><span className="truncate">{title}</span>{tag && <Badge kind="neutral">{tag}</Badge>}</span>} sub={sub}
+    <ListRow symbol={symbol} to={to} title={<span className="flex items-center gap-2 min-w-0"><span className="break-words [overflow-wrap:anywhere]">{title}</span>{tag && <Badge kind="neutral">{tag}</Badge>}</span>} sub={sub}
       right={<span className="block text-right"><span className={`block text-[15px] font-semibold ${toneText(tone(net))}`}>{pct(net, { sign: true, dp: 1 })}</span>
         <span className={`block text-[13px] font-normal ${toneText(tone(excess))}`}>{excess >= 0 ? 'Beat' : 'Lagged'} NIFTY {pct(excess, { sign: true, dp: 1 })}</span></span>} />
   </li>
@@ -132,7 +132,7 @@ const IdeasHistory = () => {
                 <li key={w.key} className="flex items-center gap-3 min-h-14 py-2 border-b border-[var(--border)] last:border-b-0">
                   <StockIcon symbol={w.symbol} className="size-8" />
                   <div className="min-w-0 flex-1">
-                    <div className="text-[15px] font-medium text-[var(--text)] truncate">{bareSymbol(w.symbol)}{w.what ? ` · ${w.what}` : ''}</div>
+                    <div className="text-[15px] font-medium text-[var(--text)] break-words [overflow-wrap:anywhere]">{bareSymbol(w.symbol)}{w.what ? ` · ${w.what}` : ''}</div>
                     <div className="text-[13px] text-[var(--text-muted)]">{w.kind}</div>
                   </div>
                   <div className="shrink-0 text-right">

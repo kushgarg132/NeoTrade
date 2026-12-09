@@ -57,7 +57,7 @@ const GoalTile = ({ compact = false }) => {
     return (
       <Link to="/settings/goal" className="tap -mx-1 block rounded-[12px] px-1 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]">
         <div className="flex items-center justify-between gap-2 text-[14px] text-[var(--text)]">
-          <span className="min-w-0 truncate">Goal <span className="private font-semibold">{what}</span></span>
+          <span className="min-w-0 break-words [overflow-wrap:anywhere]">Goal <span className="private font-semibold">{what}</span></span>
           <Badge kind={kind}>{label}</Badge>
         </div>
         <div className="mt-2 h-1.5 rounded-full bg-[var(--surface-2)]" role="progressbar" aria-valuenow={Math.round(p.pct * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Goal progress">

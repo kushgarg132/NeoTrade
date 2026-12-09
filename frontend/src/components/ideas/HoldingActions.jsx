@@ -73,8 +73,8 @@ const StockRow = ({ stock, h, notes, open, onToggle, onAct, onTicket }) => {
           <StockIcon symbol={symbol} className="size-8" />
           <span className="min-w-0 flex-1">
             {symbol ? (
-              <Link to={stockPath(symbol)} className={`pointer-events-auto block w-fit max-w-full truncate text-[15px] font-bold text-[var(--text)] underline-offset-4 hover:underline rounded-[6px] ${ring}`}>{bareSymbol(symbol)}</Link>
-            ) : <span className="block truncate text-[15px] font-bold text-[var(--text)]">{lead.title}</span>}
+              <Link to={stockPath(symbol)} className={`pointer-events-auto block w-fit max-w-full break-words [overflow-wrap:anywhere] text-[15px] font-bold text-[var(--text)] underline-offset-4 hover:underline rounded-[6px] ${ring}`}>{bareSymbol(symbol)}</Link>
+            ) : <span className="block break-words [overflow-wrap:anywhere] text-[15px] font-bold text-[var(--text)]">{lead.title}</span>}
             {!open && (
               <span className="block text-[13px] leading-snug text-[var(--text-muted)] line-clamp-2">
                 {signalText(lead).text}{more > 0 ? ` · +${more} more` : ''}
@@ -149,7 +149,7 @@ const Fyi = ({ watch, soon, held, notes, onAct }) => {
                   <StockIcon symbol={s.symbol} className="size-7 mt-0.5" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline gap-2 min-w-0">
-                      <Link to={stockPath(s.symbol)} className={`truncate text-[14px] font-bold text-[var(--text)] hover:underline underline-offset-4 rounded-[6px] ${ring}`}>{bareSymbol(s.symbol)}</Link>
+                      <Link to={stockPath(s.symbol)} className={`break-words [overflow-wrap:anywhere] text-[14px] font-bold text-[var(--text)] hover:underline underline-offset-4 rounded-[6px] ${ring}`}>{bareSymbol(s.symbol)}</Link>
                       {h?.pnl_pct != null && (
                         <span className={`private shrink-0 text-[12px] font-medium tabular-nums ${h.pnl_pct < 0 ? 'text-[var(--loss)]' : 'text-[var(--gain)]'}`}>
                           {h.pnl_pct < 0 ? '▼' : '▲'} {Math.abs(h.pnl_pct).toFixed(1)}% overall
