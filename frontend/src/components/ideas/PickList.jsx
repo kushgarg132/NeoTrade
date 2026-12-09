@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
 import GradeTile from '../ui/GradeTile';
 import StockIcon from '../ui/StockIcon';
-import PickHero, { Facts, Move, Plan, STATUS, ring } from './PickHero';
+import PickHero, { Facts, Move, Plan, STATUS, ring, rrText } from './PickHero';
 import { GRADES, pickStatus, rankPicks } from '../../utils/ideas';
 import { bareSymbol } from '../../utils/formatters';
 import { stockPath } from '../../utils/stocks';
@@ -23,9 +23,14 @@ const Row = ({ idea, status, open, onToggle, onDone, index }) => (
           <Link to={stockPath(idea.symbol)} className={`pointer-events-auto inline-flex items-center min-h-11 min-w-0 break-words [overflow-wrap:anywhere] text-[15px] font-bold text-[var(--text)] underline-offset-4 hover:underline rounded-[6px] ${ring}`}>{bareSymbol(idea.symbol)}</Link>
           {GRADES[idea.grade] && <GradeTile grade={idea.grade} small />}
           {idea.side !== 'BUY' && <span className="text-[12px] font-bold uppercase tracking-[0.04em] text-[var(--loss)]">{idea.side}</span>}
-          {status && !open && (
-            <span className={`inline-flex min-w-0 items-center gap-1.5 text-[13px] font-medium ${STATUS[status.kind]}`}>
-              <span aria-hidden="true" className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-current" />{status.label}
+          {!open && (status || rrText(idea)) && (
+            <span className="basis-full flex flex-wrap items-center gap-x-2 text-[13px] tabular-nums text-[var(--text-muted)]">
+              {status && (
+                <span className={`inline-flex items-center gap-1.5 font-medium ${STATUS[status.kind]}`}>
+                  <span aria-hidden="true" className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-current" />{status.label}
+                </span>
+              )}
+              {rrText(idea) && <span>{status && <span aria-hidden="true">· </span>}{rrText(idea)}</span>}
             </span>
           )}
         </div>

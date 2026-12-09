@@ -191,13 +191,32 @@ const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : -Infinity)
 const byOdds = (a, b) => num(b.pUp) - num(a.pUp) || num(b.expectedMedian) - num(a.expectedMedian);
 const GRADE_RANK = { A: 0, B: 1 };
 
-/** The Picks list best first: engine ideas by score; graded picks A then B, each by chance up then expected move;
- *  the rest (C or no grade: no edge so far) apart, in the same order. */
+/** A pick against today's price, per stock (the expected move and chance up are per setup): `zone` = how far the
+ *  price is above the top of the buy zone (<= 0: inside or under it), `rr` = reward : risk if bought now,
+ *  (target - now) / (now - stop); null when the price, the levels, or room above the stop are missing. Pure. */
+export const fromNow = (idea) => {
+  const now = idea.priceNow;
+  const top = idea.entryZone?.[1] ?? idea.entry;
+  if (typeof now !== 'number') return { zone: null, rr: null };
+  return {
+    zone: top ? now / top - 1 : null,
+    rr: idea.stop != null && idea.target != null && now > idea.stop && idea.target > now ? (idea.target - now) / (now - idea.stop) : null,
+  };
+};
+
+/** Entry still open first, then entry missed, then already under the stop. */
+const entryTier = (i) => (typeof i.priceNow === 'number' && i.stop != null && i.priceNow < i.stop ? 2 : i.missedEntry ? 1 : 0);
+/** Within one grade: entry tier, then reward : risk from now, then chance up and expected move. */
+const byNow = (a, b) => entryTier(a) - entryTier(b) || num(fromNow(b).rr) - num(fromNow(a).rr) || byOdds(a, b);
+
+/** The Picks list best first: engine ideas by score; graded picks A then B, each by entry tier (open, missed, under
+ *  the stop), then reward : risk from today's price, then chance up and expected move; the rest (C or no grade: no
+ *  edge so far) apart, in the same order. */
 export const rankPicks = (items = []) => ({
   engine: items.filter((i) => i.kind !== 'p').sort((a, b) => num(b.score?.final) - num(a.score?.final)),
   ranked: items.filter((i) => i.kind === 'p' && i.grade in GRADE_RANK)
-    .sort((a, b) => GRADE_RANK[a.grade] - GRADE_RANK[b.grade] || byOdds(a, b)),
-  unproven: items.filter((i) => i.kind === 'p' && !(i.grade in GRADE_RANK)).sort(byOdds),
+    .sort((a, b) => GRADE_RANK[a.grade] - GRADE_RANK[b.grade] || byNow(a, b)),
+  unproven: items.filter((i) => i.kind === 'p' && !(i.grade in GRADE_RANK)).sort(byNow),
 });
 
 /** One status for a row, most urgent first: price already under the stop, bad news since the signal, results inside

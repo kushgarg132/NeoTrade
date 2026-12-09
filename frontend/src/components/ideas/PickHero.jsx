@@ -5,7 +5,7 @@ import GradeTile from '../ui/GradeTile';
 import StockIcon from '../ui/StockIcon';
 import PickBar from './PickBar';
 import LevelsLine from './LevelsLine';
-import { GRADES } from '../../utils/ideas';
+import { GRADES, fromNow } from '../../utils/ideas';
 import { ideaPath } from '../../utils/routes';
 import { bareSymbol } from '../../utils/formatters';
 import { stockPath } from '../../utils/stocks';
@@ -27,6 +27,18 @@ export const sureText = (idea) => (idea.kind === 'p'
 export const timeText = (idea) => (idea.kind === 'p' && idea.daysSince > 0 && idea.daysLeft != null ? `${idea.daysLeft}d left`
   : idea.horizon ? `${idea.horizon}d hold` : null);
 
+/** Per stock, at today's price: where it sits against the buy zone (nothing once under the stop: the status says
+ *  so) and the reward : risk if bought now. */
+export const zoneText = (idea) => {
+  const { zone } = fromNow(idea);
+  if (zone == null || (idea.stop != null && idea.priceNow < idea.stop)) return null;
+  return zone <= 0 ? 'in buy zone' : `${pct(zone, { dp: 1 })} above buy zone`;
+};
+export const rrText = (idea) => {
+  const { rr } = fromNow(idea);
+  return rr == null ? null : `reward ${rr.toFixed(1)}× risk`;
+};
+
 /** The expected move, toned; a pick under its stop gets no gain tone (the forecast no longer describes the trade). */
 export const Move = ({ idea, status, className = '' }) => {
   const move = idea.headline?.value;
@@ -38,7 +50,7 @@ export const Move = ({ idea, status, className = '' }) => {
   );
 };
 
-/** Status dot and word, then how sure and the time left. */
+/** Status dot and word, then this stock's buy zone and reward : risk now, then the setup's chance up and the time left. */
 export const Facts = ({ idea, status }) => (
   <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] tabular-nums text-[var(--text-muted)]">
     {status && (
@@ -46,7 +58,7 @@ export const Facts = ({ idea, status }) => (
         <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full bg-current" />{status.label}
       </span>
     )}
-    {[sureText(idea), timeText(idea)].filter(Boolean).map((t) => <span key={t}><span aria-hidden="true">· </span>{t}</span>)}
+    {[zoneText(idea), rrText(idea), sureText(idea), timeText(idea)].filter(Boolean).map((t) => <span key={t}><span aria-hidden="true">· </span>{t}</span>)}
   </span>
 );
 
