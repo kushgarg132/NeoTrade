@@ -1,14 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, ArrowDown, ArrowUp, Pause, Plus, X } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, MoreHorizontal, Pause, Plus } from 'lucide-react';
 import Card from '../ui/Card';
 import Button from '../ui/Button';
 import Empty from '../ui/Empty';
 import ErrorLine from '../ui/ErrorLine';
 import Skeleton from '../ui/Skeleton';
 import ListRow from '../ui/ListRow';
-import { inr, pct } from '../ui/format';
-import { toneText } from '../ui/tone';
+import Sheet from '../ui/Sheet';
+import DeltaChip from '../ui/DeltaChip';
+import { inr } from '../ui/format';
 import ImportFiles from './ImportFiles';
 import useHoldings from './useHoldings';
 import Rebalance from '../portfolio/Rebalance';
@@ -53,7 +54,6 @@ const VerdictPill = ({ v }) => {
     </span>
   );
 };
-const tone = (x) => (x > 0 ? 'gain' : x < 0 ? 'loss' : 'neutral');
 
 const Chip = ({ on, onClick, children, onCls = 'bg-[var(--accent)]', offCls = 'text-[var(--text-muted)]' }) => (
   <button
@@ -86,37 +86,23 @@ const SortHead = ({ sort, onTap }) => (
   </div>
 );
 
-/** One holding in two lines: name and value, then quantity and weight beside its gain and today's move; then its
- *  verdict and why, and its news analysis. The stock's name opens its page; tapping anywhere else on the row opens
- *  Sell / Buy more under it (one row at a time). A fund has no stock page and no ticket, so it does neither. */
-const Row = ({ h, news, open, onToggle, onTrade }) => {
-  const day = h.day_pct;
+/** One holding: the whole row opens the stock (title symbol; weight, quantity and average under it; value and the
+ *  rupee/percent gain at the right); its verdict, why and news analysis sit under that. The trailing "⋯" opens
+ *  Sell / Buy more. A fund has no stock page and no ticket, so its row is static. */
+const Row = ({ h, news, index, onActions }) => {
   const why = whyLine({ ...h, news });
   const mf = h.kind === 'MF';
-  const body = (
+  const qty = <span className="private">{formatQuantity(h.quantity)}</span>;
+  const sub = (
     <>
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="flex min-w-0 items-center gap-1.5">
-          {!mf && <StockIcon symbol={h.symbol} className="size-6" />}
-          {mf ? <span className="min-w-0 break-words text-[15px] font-bold text-[var(--text)]">{h.name || h.symbol}</span>
-            : <Link to={stockPath(h.symbol)} className="pointer-events-auto relative z-10 min-w-0 break-words text-[15px] font-bold text-[var(--text)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-[6px]">{h.symbol}</Link>}
-          {!mf && <NewsDot entry={news} />}
-          {!mf && newsToday(news) && <Badge kind={newsTone(news) === 'neg' ? 'alert' : 'neutral'}>News</Badge>}
-        </span>
-        <span className="private shrink-0 text-[15px] font-semibold tabular-nums text-[var(--text)]">{h.value != null ? inr(h.value) : '—'}</span>
-      </div>
-      <div className="mt-0.5 flex items-baseline justify-between gap-3 text-[13px] tabular-nums">
-        <span className="min-w-0 truncate text-[var(--text-muted)]">
-          <span className="private">{formatQuantity(h.quantity)}</span>{h.last_price != null && <> @ {inr(h.last_price)}</>}{h.weight_pct != null && <> · <span className="private">{h.weight_pct.toFixed(1)}%</span></>}
-        </span>
-        <span className="shrink-0 whitespace-nowrap">
-          <span className={`private font-semibold ${toneText(tone(h.pnl))}`}>{h.pnl != null ? inr(h.pnl, { sign: true }) : '—'}</span>
-          {h.pnl_pct != null && <span className={toneText(tone(h.pnl))}> {pct(h.pnl_pct / 100, { sign: true, dp: 1 })}</span>}
-          {day != null && <span className="text-[var(--text-muted)]"> · today <span className={toneText(tone(day))}>{pct(day, { sign: true })}</span></span>}
-        </span>
-      </div>
+      {h.weight_pct != null && <><span className="private">{h.weight_pct.toFixed(1)}%</span> · </>}
+      {qty}{h.avg_price != null && <> @ <span className="private">{inr(h.avg_price)}</span></>}
+    </>
+  );
+  const extra = ((h.verdict || why !== MARKET_WHY) || news?.headline) && (
+    <>
       {(h.verdict || why !== MARKET_WHY) && (
-        <div className="mt-1.5 flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
           {h.verdict && <VerdictPill v={h.verdict} />}
           {why !== MARKET_WHY && <span className="min-w-0 truncate text-[12px] text-[var(--text-muted)]">{why}</span>}
         </div>
@@ -124,23 +110,25 @@ const Row = ({ h, news, open, onToggle, onTrade }) => {
       {news?.headline && <ImpactChips impacts={news.impacts} className="mt-1" />}
     </>
   );
-  const cls = 'block py-3 border-b border-[var(--border)] last:border-b-0';
-  if (mf) return <div className={cls}>{body}</div>;
-  const trade = (side) => onTrade({ symbol: h.symbol, side, lastPrice: h.last_price ?? undefined });
+  const right = (
+    <span className="flex flex-col items-end gap-1">
+      <span>{h.value != null ? inr(h.value) : '—'}</span>
+      {/* the chip's toggle is a button inside the row's link: it must not navigate */}
+      <span onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}><DeltaChip value={h.pnl ?? undefined} pct={h.pnl_pct ?? undefined} toggle /></span>
+    </span>
+  );
+  const rise = { className: 'rise', style: { '--i': index } };
+  if (mf) return <div {...rise}><ListRow title={h.name || h.symbol} sub={sub} extra={extra} right={right} /></div>;
   return (
-    <div className="border-b border-[var(--border)] last:border-b-0">
-      {/* The row-wide toggle sits under the content (pointer-events off) so the name link inside stays clickable. */}
-      <div className="relative py-3 -mx-2 px-2 hover:bg-[var(--surface-2)]">
-        <button type="button" aria-expanded={open} aria-label={`${h.symbol}: Sell or Buy more`} onClick={onToggle}
-          className="tap absolute inset-0 rounded-[6px] active:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]" />
-        <div className="pointer-events-none relative">{body}</div>
+    <div {...rise} className="rise flex items-center border-b border-[var(--border)] last:border-b-0 [&>a]:border-b-0">
+      <div className="min-w-0 flex-1">
+        <ListRow to={stockPath(h.symbol)} symbol={h.symbol} title={<span className="inline-flex items-center gap-1.5"><span className="truncate">{h.symbol}</span><NewsDot entry={news} />{newsToday(news) && <Badge kind={newsTone(news) === 'neg' ? 'alert' : 'neutral'}>News</Badge>}</span>}
+          sub={sub} extra={extra} right={right} />
       </div>
-      {open && (
-        <div className="flex gap-2 pb-3">
-          <Button variant="danger" className="flex-1" onClick={() => trade('SELL')}>Sell</Button>
-          <Button variant="gain" className="flex-1" onClick={() => trade('BUY')}>Buy more</Button>
-        </div>
-      )}
+      <button type="button" aria-label={`${h.symbol}: actions`} onClick={() => onActions(h)}
+        className="tap inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[12px] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]">
+        <MoreHorizontal className="w-5 h-5" aria-hidden="true" />
+      </button>
     </div>
   );
 };
@@ -172,7 +160,7 @@ const HoldingsTab = () => {
   const { snapshot, loading, error, reload } = useHoldings({ poll: true });
   const [sort, setSort] = useState({ key: 'value', dir: 'desc' });
   const [ticket, setTicket] = useState(null);
-  const [openRow, setOpenRow] = useState(null); // the one stock row showing Sell / Buy more
+  const [actionsFor, setActionsFor] = useState(null); // the holding whose actions sheet is open
   const [importing, setImporting] = useState(false);
   const [reading, setReading] = useState(null);
   const [needsOnly, setNeedsOnly] = useState(false);
@@ -202,6 +190,8 @@ const HoldingsTab = () => {
   };
   const closePlan = () => setParams((p) => { const n = new URLSearchParams(p); n.delete('plan'); return n; }, { replace: true });
   const openPlan = () => setParams((p) => { const n = new URLSearchParams(p); n.set('plan', '1'); return n; }, { replace: true });
+  const clearFilter = () => { setNeedsOnly(false); setNewsOnly(false); setVerdict(null); };
+  const trade = (side) => { const h = actionsFor; setActionsFor(null); setTicket({ symbol: h.symbol, side, lastPrice: h.last_price ?? undefined }); };
   const asOf = snapshot?.holdings_as_of || snapshot?.stale_since;
 
   return (
@@ -248,9 +238,15 @@ const HoldingsTab = () => {
               </div>
             </div>
             {rows.length === 0 ? (
-              <Empty title="Nothing matches" body="Clear the filter to see the rest." />
+              <Empty title="No holdings match" action={<Button onClick={clearFilter}>Clear filter</Button>} />
             ) : (
-              <div><SortHead sort={sort} onTap={(key) => setSort((cur) => nextSort(cur, key))} />{rows.map((h) => { const k = h.isin || h.symbol; return <Row key={k} h={h} news={news?.[h.symbol]} open={openRow === k} onToggle={() => setOpenRow((o) => (o === k ? null : k))} onTrade={setTicket} />; })}</div>
+              <div>
+                <SortHead sort={sort} onTap={(key) => setSort((cur) => nextSort(cur, key))} />
+                {/* re-keyed on sort and filter so the list fades in (no tracking) */}
+                <div key={`${sort.key}${sort.dir}${needsOnly}${newsOnly}${verdict}`} className="panel-in">
+                  {rows.map((h, i) => <Row key={h.isin || h.symbol} h={h} news={news?.[h.symbol]} index={i} onActions={setActionsFor} />)}
+                </div>
+              </div>
             )}
           </>
         )}
@@ -259,36 +255,23 @@ const HoldingsTab = () => {
       <Card>
         <ListRow title="Import trades or funds" sub="Zerodha tradebook CSV, CAMS or KFintech statement" onClick={() => setImporting(true)} />
       </Card>
-      {importing && (
-        <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/40" onClick={() => setImporting(false)}>
-          <div role="dialog" aria-label="Import trades or funds" className="bg-[var(--bg)] w-full sm:max-w-xl max-h-[90vh] overflow-y-auto p-3 sm:p-4 rounded-t-[20px] sm:rounded-[20px]" onClick={(e) => e.stopPropagation()}>
-            <div className="flex justify-end">
-              <button type="button" onClick={() => setImporting(false)} aria-label="Close" className="min-h-11 min-w-11 inline-flex items-center justify-center text-[var(--text-muted)]">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <ImportFiles onImported={() => reload()} />
-          </div>
-        </div>
-      )}
+      <Sheet open={importing} onClose={() => setImporting(false)} title="Import trades or funds">
+        <ImportFiles onImported={() => reload()} />
+      </Sheet>
 
-      {plan && snapshot && (
-        <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/40" onClick={closePlan}>
-          <div
-            role="dialog"
-            aria-label="Plan new money"
-            className="bg-[var(--bg)] w-full sm:max-w-3xl max-h-[90vh] overflow-y-auto p-3 sm:p-4 rounded-t-[20px] sm:rounded-[20px]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex justify-end">
-              <button type="button" onClick={closePlan} aria-label="Close" className="min-h-11 min-w-11 inline-flex items-center justify-center text-[var(--text-muted)]">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <Rebalance snapshot={snapshot} onTrade={(t) => { closePlan(); setTicket(t); }} />
+      <Sheet wide open={!!(plan && snapshot)} onClose={closePlan} title="Plan new money">
+        {snapshot && <Rebalance snapshot={snapshot} onTrade={(t) => { closePlan(); setTicket(t); }} />}
+      </Sheet>
+
+      <Sheet open={!!actionsFor} onClose={() => setActionsFor(null)} title={actionsFor?.symbol || ''}>
+        {actionsFor && (
+          <div>
+            <ListRow title="Sell" onClick={() => trade('SELL')} />
+            <ListRow title="Buy more" onClick={() => trade('BUY')} />
+            <ListRow to={stockPath(actionsFor.symbol)} title="Your thesis" sub="On the stock's page" />
           </div>
-        </div>
-      )}
+        )}
+      </Sheet>
       {ticket && <OrderTicket {...ticket} onClose={() => setTicket(null)} />}
     </div>
   );

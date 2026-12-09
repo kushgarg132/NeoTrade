@@ -6,6 +6,7 @@ import ErrorLine from '../ui/ErrorLine';
 import Skeleton from '../ui/Skeleton';
 import { inr, compactInr } from '../ui/format';
 import api, { endpoints } from '../../utils/api';
+import { usePref } from '../../utils/prefs';
 import { RANGES, rangeLabel, floorAtZero } from '../../utils/mine';
 import { cn } from '../../utils/cn';
 import { AXIS, GRID } from '../ui/chartTheme';
@@ -35,8 +36,8 @@ const Tip = ({ active, payload, label }) =>
   ) : null;
 
 /** Your value against NIFTY on the same rupees, with what went in. GET /mine/history. */
-const ValueChart = () => {
-  const [range, setRange] = useState('1M');
+const ValueChart = ({ onScrub }) => {
+  const [range, setRange] = usePref('nt_range', '1Y');
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
 
@@ -48,6 +49,12 @@ const ValueChart = () => {
   useEffect(() => load(), [load]);
 
   const points = data?.points || [];
+  // Scrub: the readout comes only from the chart's own points; null on release.
+  const scrub = (e) => {
+    const p = e?.activePayload?.[0]?.payload;
+    onScrub?.(p && typeof p.value === 'number' ? { date: p.date, value: p.value, label: short(p.date) } : null);
+  };
+  useEffect(() => () => onScrub?.(null), [onScrub, range]);
   const chips = (
     <div className="flex gap-1" role="group" aria-label="Range">
       {RANGES.map((r) => (
@@ -89,7 +96,7 @@ const ValueChart = () => {
           </ul>
           <div className="private h-56" role="img" aria-label={`Value ${inr(points.at(-1).value)} against ${inr(points.at(-1).invested)} put in, ${rangeLabel(range)}`}>
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={points} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+              <LineChart data={points} margin={{ top: 4, right: 4, bottom: 0, left: 0 }} onMouseMove={scrub} onTouchMove={scrub} onMouseLeave={() => onScrub?.(null)} onTouchEnd={() => onScrub?.(null)}>
                 <CartesianGrid {...GRID} />
                 <XAxis {...AXIS} dataKey="date" tickFormatter={short} minTickGap={40} />
                 <YAxis {...AXIS} tickFormatter={compactInr} width={56} axisLine={false} domain={[floorAtZero, 'auto']} />
