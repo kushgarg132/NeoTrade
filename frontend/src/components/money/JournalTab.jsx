@@ -307,7 +307,7 @@ const JournalTab = ({ onImport }) => {
       <GuardrailAlerts />
       <Tabs tabs={SUBTABS} value={sub} onChange={setSub} label="Journal sections" />
 
-      {journal.loading && !data && <Card><Skeleton rows={6} />{journal.slow && <StillLoading onRetry={reload} />}</Card>}
+      {journal.loading && !data && <Card>{journal.slow ? <StillLoading onRetry={reload} /> : <Skeleton rows={6} />}</Card>}
       {error && <Card title="Journal"><ErrorLine message="Couldn't load your journal." onRetry={reload} /></Card>}
 
       {trades && (

@@ -76,7 +76,7 @@ const Money = () => {
             )}
             <p className="mt-4 border-t border-[var(--border)] pt-3 text-[13px] tabular-nums text-[var(--text-muted)]">
               Total gain <span className={`private font-semibold ${toneText(tone(h.pnl))}`}>{inr(h.pnl, { sign: true })}</span>{' '}<span className="private">{h.pnl_pct != null ? pct(h.pnl_pct / 100, { sign: true }) : '—'}</span>
-              {' · '}<Term id="xirr">XIRR</Term> <span className={`font-semibold ${xirrAhead == null ? 'text-[var(--text)]' : toneText(tone(xirrAhead))}`}>{formatXirr(h.xirr)}</span>
+              {' · '}<Term id="xirr">XIRR</Term> <span className={`font-semibold ${xirrAhead == null ? 'text-[var(--text)]' : toneText(tone(xirrAhead))}`}>{formatXirr(h.xirr)}</span>{xirrAhead != null && xirrAhead !== 0 && <span className="text-[var(--text-muted)]"> ({xirrAhead > 0 ? 'ahead of' : 'behind'} NIFTY)</span>}
               {' · '}NIFTY XIRR <span className="font-semibold text-[var(--text)]">{formatXirr(h.nifty_xirr)}</span>
             </p>
             <p className="text-[12px] text-[var(--text-muted)] mt-2">
@@ -90,10 +90,7 @@ const Money = () => {
             {error ? (
               <ErrorLine message={error} onRetry={load} />
             ) : !overview ? (
-              <>
-                <Skeleton rows={3} />
-                {slow && <StillLoading onRetry={() => load(true)} />}
-              </>
+              slow ? <StillLoading onRetry={() => load(true)} /> : <Skeleton rows={3} />
             ) : (
               <Empty
                 title="Nothing here yet"

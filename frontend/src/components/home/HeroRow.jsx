@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useState } from 'react';
 import Term from '../ui/Term';
 import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronRight } from 'lucide-react';
@@ -9,8 +9,6 @@ import Skeleton from '../ui/Skeleton';
 import Card from '../ui/Card';
 import Badge from '../ui/Badge';
 import { Segmented } from '../settings/Fields';
-import { useLoad } from '../../utils/useLoad';
-import api, { endpoints } from '../../utils/api';
 import { aiBook } from '../../utils/ai';
 import DeltaChip from '../ui/DeltaChip';
 import { inr, pct, tone } from '../ui/format';
@@ -24,15 +22,11 @@ import { vsNifty } from '../../utils/home';
  */
 const SEGMENTS = [['you', 'Your account'], ['ai', 'AI account']];
 
-const get = (url) => api.get(url).then((r) => r.data);
-
-/** The AI book as /ai's Hero reads it: the same pnl and scorecard calls, mounted (so loaded) on first selection only. */
-const AiAccount = ({ ap }) => {
-  const fetch = useCallback(() => Promise.all([get(endpoints.analytics.pnl('paper')), get(endpoints.analytics.scorecard('paper'))]), []);
-  const { data, error, reload } = useLoad(fetch);
-  if (error) return <ErrorLine message="Couldn't load the AI account." onRetry={reload} />;
-  if (!data) return <Card><Skeleton rows={2} /></Card>;
-  const { value, day, dayPct } = aiBook({ autopilot: ap, pnl: data[0], card: data[1] });
+/** The AI book as /ai's Hero reads it. pnl and card come from Home, which already holds and refreshes them. */
+const AiAccount = ({ ap, pnl, card, failed, onRetry }) => {
+  if (failed && !(pnl && card)) return <ErrorLine message="Couldn't load the AI account." onRetry={onRetry} />;
+  if (!pnl || !card) return <Card><Skeleton rows={2} /></Card>;
+  const { value, day, dayPct } = aiBook({ autopilot: ap, pnl, card });
   return (
     <Hero label={(
       <span className="flex items-center justify-between gap-3">
@@ -45,14 +39,13 @@ const AiAccount = ({ ap }) => {
   );
 };
 
-const HeroRow = ({ ap, ...rest }) => {
+const HeroRow = ({ ap, aiPnl, aiCard, aiFailed, ...rest }) => {
   const [seg, setSeg] = useState('you');
-  const [aiSeen, setAiSeen] = useState(false); // load the AI book on first selection only
   return (
     <div className="space-y-3">
-      <Segmented fill label="Account" options={SEGMENTS} value={seg} onChange={(v) => { setSeg(v); if (v === 'ai') setAiSeen(true); }} />
+      <Segmented fill label="Account" options={SEGMENTS} value={seg} onChange={setSeg} />
       <div key={seg} className="panel-in">
-        {seg === 'ai' ? (aiSeen && <AiAccount ap={ap} />) : <YourAccount {...rest} />}
+        {seg === 'ai' ? <AiAccount ap={ap} pnl={aiPnl} card={aiCard} failed={aiFailed} onRetry={rest.onRetry} /> : <YourAccount {...rest} />}
       </div>
     </div>
   );

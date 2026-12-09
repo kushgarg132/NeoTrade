@@ -256,7 +256,7 @@ const HoldingsTab = () => {
         <ListRow title="Import trades or funds" sub="Zerodha tradebook CSV, CAMS or KFintech statement" onClick={() => setImporting(true)} />
       </Card>
       <Sheet open={importing} onClose={() => setImporting(false)} title="Import trades or funds">
-        <ImportFiles onImported={() => reload()} />
+        {importing && <ImportFiles onImported={() => reload()} />}
       </Sheet>
 
       <Sheet wide open={!!(plan && snapshot)} onClose={closePlan} title="Plan new money">

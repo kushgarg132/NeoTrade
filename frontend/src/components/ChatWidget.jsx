@@ -294,7 +294,7 @@ const ChatWidget = () => {
         <aside
           role="dialog"
           aria-label="Ask NeoTrade"
-          className="panel-in lg:fade-in fixed z-[56] flex flex-col bg-[var(--surface)] border-[var(--border)]
+          className="panel-in fixed z-[56] flex flex-col bg-[var(--surface)] border-[var(--border)]
             inset-x-0 bottom-0 h-[92dvh] rounded-t-[28px] border-t
             lg:inset-x-auto lg:right-0 lg:top-0 lg:h-dvh lg:w-[420px] lg:rounded-none lg:border-t-0 lg:border-l"
         >

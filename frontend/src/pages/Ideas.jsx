@@ -34,7 +34,7 @@ const Lane = ({ id, title, count, note, wide = false, children }) => (
       </h2>
       {note && !wide && note}
     </div>
-    {note && wide && <div className="mt-1 whitespace-nowrap overflow-hidden">{note}</div>}
+    {note && wide && <div className="mt-1">{note}</div>}
     <div className="mt-1">{children}</div>
   </section>
 );

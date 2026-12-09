@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { indexPath, newsPath } from '../utils/routes';
 import { Bot, ChevronRight } from 'lucide-react';
@@ -102,11 +102,13 @@ const MemberHome = () => {
   const today = todayLoad.data;
   const reloadToday = todayLoad.reload;
 
+  const first = useRef(true);
   const load = useCallback(() => {
     const track = (tile, request, set) => request
       .then((r) => { set(r.data); setFailed((f) => ({ ...f, [tile]: false })); })
       .catch(() => setFailed((f) => ({ ...f, [tile]: true })));
-    reloadToday();
+    if (!first.current) reloadToday(); // useLoad's own effect already fetched on mount
+    first.current = false;
     track('money', api.get(endpoints.mine.overview), setOverview);
     track('ai', api.get(endpoints.analytics.pnl('paper')), setPnl);
     track('ai', api.get(endpoints.analytics.scorecard('paper')), setCard);
@@ -148,7 +150,7 @@ const MemberHome = () => {
           <span aria-hidden="true" className={`w-2 h-2 rounded-full ${today.phase === 'session' ? 'bg-[var(--gain)]' : 'bg-[var(--text-muted)]'}`} />
           {phaseLabel(today.phase)}{opens && ` · ${opens}`}
         </p>
-        <HeroRow ap={today.autopilot} headline={headline} nifty={nifty} phase={today.phase} failed={failed.money} onRetry={load} meta={meta('money', h.money.meta)}>
+        <HeroRow ap={today.autopilot} aiPnl={pnl} aiCard={card} aiFailed={failed.ai} headline={headline} nifty={nifty} phase={today.phase} failed={failed.money} onRetry={load} meta={meta('money', h.money.meta)}>
           <GoalTile compact />
         </HeroRow>
         <div className="space-y-5 lg:grid lg:grid-cols-2 lg:gap-6 lg:space-y-0 lg:items-start">

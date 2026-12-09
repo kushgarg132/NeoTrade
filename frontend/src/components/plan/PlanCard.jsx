@@ -9,9 +9,9 @@ import { aiTradePath } from '../../utils/routes';
 
 const Row = ({ symbol, label, right, warn, tradeFor }) => {
   const id = tradeFor?.(symbol);
-  return <ListRow dense symbol={symbol} title={label} privateValue={false}
+  return <li><ListRow dense symbol={symbol} title={label} privateValue={false}
     sub={<span className={warn ? 'text-[var(--warn)]' : undefined}>{right}</span>}
-    to={id ? aiTradePath(id) : stockPath(symbol)} />;
+    to={id ? aiTradePath(id) : stockPath(symbol)} /></li>;
 };
 
 /** The plan body: a `<details>` fold, or (open) a plain headline over the body. */

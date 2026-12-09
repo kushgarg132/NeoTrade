@@ -29,6 +29,7 @@ const Tabs = ({ tabs, value, onChange, label = 'Tabs', wrap = false }) => {
             aria-selected={on}
             tabIndex={on ? 0 : -1}
             data-tab={t.id}
+            id={`tab-${t.id}`}
             onClick={() => onChange(t.id)}
             className={`relative ${wrap ? 'basis-[22%]' : 'shrink-0'} flex-1 min-h-11 px-3 rounded-[8px] text-[14px] font-medium whitespace-nowrap inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
               on ? 'text-[var(--text)]' : 'text-[var(--text-muted)]'
@@ -49,7 +50,7 @@ const Tabs = ({ tabs, value, onChange, label = 'Tabs', wrap = false }) => {
 
 /** Tab body: remounts on tab change and fades/rises in. */
 export const TabPanel = ({ id, children }) => (
-  <div key={id} role="tabpanel" className="panel-in">
+  <div key={id} role="tabpanel" aria-labelledby={`tab-${id}`} className="panel-in">
     {children}
   </div>
 );

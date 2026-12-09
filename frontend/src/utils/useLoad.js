@@ -1,11 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 
-/** Reject with Error('timeout') if the promise has not settled within ms. */
-export const withTimeout = (promise, ms) => new Promise((resolve, reject) => {
-  const t = setTimeout(() => reject(new Error('timeout')), ms);
-  promise.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
-});
-
 /** Run an async loader: { data, error, loading, slow, reload }. A failure stays in this section only.
  *  `slow` turns true once loading passes `timeout` ms; loading carries on, and error is set only on rejection. */
 export const useLoad = (fn, { timeout = 10000 } = {}) => {

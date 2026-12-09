@@ -85,10 +85,7 @@ const Ai = () => {
       <div className="mb-3">
         {(today.error && !today.data) || (pnl.error && !pnl.data) ? <ErrorLine message="Couldn't load the AI book." onRetry={() => { today.retry(); pnl.retry(); }} />
           : !today.loaded || !pnl.loaded ? (
-            <>
-              <Card><Skeleton rows={2} /></Card>
-              {(today.slow || pnl.slow) && <StillLoading onRetry={() => { today.retry(); pnl.retry(); }} />}
-            </>
+            (today.slow || pnl.slow) ? <StillLoading onRetry={() => { today.retry(); pnl.retry(); }} /> : <Card><Skeleton rows={2} /></Card>
           ) : (
           <Hero label="AI book" value={value}
             action={fresh && <span className={`text-[12px] tabular-nums ${fresh.stale ? 'text-[var(--warn)]' : 'text-[var(--text-muted)]'}`}>{fresh.text}</span>}

@@ -8,7 +8,7 @@ import Empty from '../ui/Empty';
 import ErrorLine from '../ui/ErrorLine';
 import Skeleton from '../ui/Skeleton';
 import { inr, tone } from '../ui/format';
-import { saveFailed } from '../../utils/notify';
+import { notify } from '../../utils/notify';
 import api, { endpoints } from '../../utils/api';
 import { formatQuantity } from '../../utils/formatters';
 import { mergeLots, taxYears } from '../../utils/mine';
@@ -58,7 +58,7 @@ const TaxTab = ({ onImport }) => {
     api
       .post(endpoints.journal.importUpstox, { days: 730 })
       .then(load)
-      .catch(() => saveFailed('the import'))
+      .catch((err) => notify(err?.response?.data?.detail || "Couldn't import. Try again.", { tone: 'loss' }))
       .finally(() => setBusy(false));
   };
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Sheet } from './Panel';
-import { saveFailed } from '../../utils/notify.js';
+import { notify, saveFailed } from '../../utils/notify.js';
 import api, { endpoints, getPreferences } from '../../utils/api';
 import { Row, NumberField, Segmented } from './Fields';
 
@@ -53,8 +53,9 @@ const PortfolioSheet = ({ isAdmin }) => {
       .put(endpoints.settings.portfolioVerdicts, { audience: next })
       .then((res) => setAudience(res.data.audience))
       .catch((err) => {
-        window.alert(err?.response?.data?.detail || 'That was not saved.');
-        saveFailed('the review setting');
+        // One toast: the server's reason when it gave one, else the standard line.
+        if (err?.response?.data?.detail) notify(err.response.data.detail, { tone: 'loss' });
+        else saveFailed('the review setting');
       });
   };
 
