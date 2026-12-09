@@ -55,7 +55,13 @@ const NotFound = () => (
     <Empty
       title="No such page"
       body="The address does not match anything here."
-      action={<Link to="/"><Button>Back to Home</Button></Link>}
+      action={(
+        <div className="flex flex-wrap justify-center gap-2">
+          <Link to="/"><Button>Today</Button></Link>
+          <Link to="/market"><Button variant="secondary">Market</Button></Link>
+          <Button variant="secondary" onClick={() => document.querySelector('[data-search-input]')?.focus()}>Search</Button>
+        </div>
+      )}
     />
   </Layout>
 );

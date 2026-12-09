@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Sheet } from './Panel';
+import { saveFailed } from '../../utils/notify.js';
 import api, { endpoints, getPreferences } from '../../utils/api';
 import { Row, NumberField, Segmented } from './Fields';
 
@@ -33,7 +34,10 @@ const PortfolioSheet = ({ isAdmin }) => {
     api
       .put(endpoints.settings.preferences, { [key]: value })
       .then((res) => setPrefs(res.data))
-      .catch(() => setDraft((d) => ({ ...d, [key]: prefs[key] })));
+      .catch(() => {
+        setDraft((d) => ({ ...d, [key]: prefs[key] }));
+        saveFailed('the review setting');
+      });
   };
 
   const setVerdicts = (next) => {
@@ -48,7 +52,10 @@ const PortfolioSheet = ({ isAdmin }) => {
     api
       .put(endpoints.settings.portfolioVerdicts, { audience: next })
       .then((res) => setAudience(res.data.audience))
-      .catch((err) => window.alert(err?.response?.data?.detail || 'That was not saved.'));
+      .catch((err) => {
+        window.alert(err?.response?.data?.detail || 'That was not saved.');
+        saveFailed('the review setting');
+      });
   };
 
   return (

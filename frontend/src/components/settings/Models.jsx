@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, Loader2, ChevronDown } from 'lucide-react';
 import { Sheet, Empty, Ruling, Button } from './Panel';
+import ErrorLine from '../ui/ErrorLine';
 import api, { endpoints } from '../../utils/api';
 import { cn } from '../../utils/cn';
 import { Row } from './Fields';
@@ -542,7 +543,7 @@ const GeminiUsageSheet = () => {
   return (
     <Sheet title="Gemini usage" meta="Estimated">
       {error ? (
-        <Empty title="Usage unavailable" detail={error} />
+        <ErrorLine message="Couldn't load AI usage." onRetry={load} />
       ) : !usage ? (
         <Ruling rows={3} />
       ) : (

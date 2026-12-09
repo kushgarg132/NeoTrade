@@ -102,7 +102,7 @@ const NewsAccuracy = () => {
                 <tbody>
                   {rows.map((c) => (
                     <tr key={`${c.group}|${c.key}|${c.impact}|${c.measure}`}
-                        className={`border-t border-[var(--border)] ${c.thin ? 'opacity-50' : ''}`}>
+                        className={`border-t border-[var(--border)] ${c.thin ? 'text-[var(--text-muted)]' : ''}`}>
                       <td className="py-1.5 pr-2 break-words">
                         {c.key === 'all' ? 'All' : `${c.group} · ${c.key}`}
                         <span className="block text-[12px] text-[var(--text-muted)]">{c.impact} · {MEASURES[c.measure] || c.measure}</span>

@@ -207,7 +207,7 @@ const Backlog = () => {
             <div className="flex items-end gap-2">
               <input ref={input} aria-label="New item" placeholder="Add an idea…" maxLength={140} value={draft.title}
                      onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))} className={cn(FIELD, 'flex-1 min-w-0')} />
-              <Button type="submit" className="shrink-0">Add</Button>
+              <Button type="submit" className="shrink-0" disabled={!draft.title.trim()}>Add</Button>
             </div>
             {draft.title && (
               <div className="space-y-2 fade-in">

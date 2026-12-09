@@ -5,6 +5,7 @@ import { Row, Segmented, Toggle } from './Fields';
 import { NEWS_ALERTS } from '../../utils/settings';
 import { flipMute, undoMute } from '../../utils/alertMute';
 import { detailToText } from '../../utils/errors';
+import { saveFailed } from '../../utils/notify.js';
 import api, { endpoints, getPreferences } from '../../utils/api';
 
 const INSTANT = [['exit', 'Exit and sell signals'], ['money', 'Money moved'], ['news_breaking', 'Breaking news on holdings'], ['action', 'Needs your action']];
@@ -40,6 +41,7 @@ const Notifications = () => {
     setBusy(true);
     api.put(endpoints.settings.preferences, body).catch((err) => {
       revert();
+      saveFailed('your alerts');
       setNote({ at, text: detailToText(err?.response?.data?.detail) || 'That value was not saved.' });
     }).finally(() => setBusy(false));
   };
