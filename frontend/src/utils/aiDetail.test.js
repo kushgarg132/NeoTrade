@@ -91,3 +91,8 @@ test('equityPoints, movers, aiTab', () => {
   assert.deepEqual(movers({ A: { symbol: 'A', quantity: 1, avg_price: 100, unrealized_pnl: 2 }, B: { symbol: 'B', quantity: 1, avg_price: 100, unrealized_pnl: -9 }, C: { symbol: 'C', quantity: 0, avg_price: 1, unrealized_pnl: 50 } }).map((p) => p.symbol), ['B', 'A']);
   assert.equal(aiTab('scoreboard'), 'record'); assert.equal(aiTab('positions'), 'holdings'); assert.equal(aiTab('activity'), 'today'); assert.equal(aiTab('holdings'), 'holdings');
 });
+
+test('openTrades omits a symbol held by two open trades', () => {
+  const trades = [{ id: 'a', symbol: 'X', status: 'OPEN', strategy: 'r' }, { id: 'b', symbol: 'X', status: 'OPEN', strategy: 'f' }];
+  assert.equal(openTrades(trades).X, undefined);
+});

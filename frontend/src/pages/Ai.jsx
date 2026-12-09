@@ -2,8 +2,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Layout from '../components/Layout';
 import PageHeader from '../components/ui/PageHeader';
-import Tabs, { useTabParam } from '../components/ui/Tabs';
+import Tabs, { TabPanel, useTabParam } from '../components/ui/Tabs';
 import ErrorLine from '../components/ui/ErrorLine';
+import StillLoading from '../components/ui/StillLoading';
 import Card from '../components/ui/Card';
 import Hero from '../components/ui/Hero';
 import DeltaChip from '../components/ui/DeltaChip';
@@ -27,13 +28,18 @@ const TABS = [{ id: 'today', label: 'Today' }, { id: 'holdings', label: 'Holding
 
 /** One independent fetch: a failing section never blanks the page. */
 const useLoad = (fetcher) => {
-  const [s, setS] = useState({ loaded: false, error: false, data: null });
+  const [s, setS] = useState({ loaded: false, error: false, data: null, slow: false });
+  useEffect(() => {
+    if (s.loaded) return undefined;
+    const t = setTimeout(() => setS((p) => (p.loaded ? p : { ...p, slow: true })), 10000);
+    return () => clearTimeout(t);
+  }, [s.loaded]);
   const load = useCallback(() => {
-    fetcher().then((data) => setS({ loaded: true, error: false, data, at: Date.now() }))
+    fetcher().then((data) => setS({ loaded: true, error: false, slow: false, data, at: Date.now() }))
       .catch(() => setS((p) => ({ ...p, loaded: true, error: true })));
   }, [fetcher]);
   useEffect(load, [load]);
-  return { ...s, retry: () => { setS((p) => ({ ...p, loaded: false, error: false })); load(); }, reload: load };
+  return { ...s, retry: () => { setS((p) => ({ ...p, loaded: false, error: false, slow: false })); load(); }, reload: load };
 };
 const get = (url) => () => api.get(url).then((r) => r.data);
 const f = {
@@ -77,7 +83,13 @@ const Ai = () => {
     <Layout>
       <PageHeader title="AI" />
       <div className="mb-3">
-        {!today.loaded || !pnl.loaded ? <Card><Skeleton rows={2} /></Card> : (
+        {today.error || pnl.error ? <ErrorLine message="Couldn't load the AI book." onRetry={() => { today.retry(); pnl.retry(); }} />
+          : !today.loaded || !pnl.loaded ? (
+            <>
+              <Card><Skeleton rows={2} /></Card>
+              {(today.slow || pnl.slow) && <StillLoading onRetry={() => { today.retry(); pnl.retry(); }} />}
+            </>
+          ) : (
           <Hero label="AI book" value={value}
             action={fresh && <span className={`text-[12px] tabular-nums ${fresh.stale ? 'text-[var(--warn)]' : 'text-[var(--text-muted)]'}`}>{fresh.text}</span>}
             change={<span className="flex flex-wrap gap-2">
@@ -117,10 +129,12 @@ const Ai = () => {
         )}
       </div>
       <div className="mb-3"><Tabs tabs={TABS} value={tab} onChange={setTab} label="AI sections" /></div>
-      {tab === 'record' && <div className="mb-3"><RotationScorecard /></div>}
-      {tab === 'record' && <Scoreboard board={{ ...today, data: today.data?.scoreboard }} card={card} forward={forward} capital={ap?.capital} mineValue={overview.data?.headline?.value} />}
-      {tab === 'holdings' && <Positions state={positions} plan={plan.data?.plan} />}
-      {tab === 'today' && <Today log={log} plan={plan} positions={positions} onAllHoldings={() => setTab('holdings')} />}
+      <TabPanel id={tab}>
+        {tab === 'record' && <div className="mb-3"><RotationScorecard /></div>}
+        {tab === 'record' && <Scoreboard board={{ ...today, data: today.data?.scoreboard }} card={card} forward={forward} capital={ap?.capital} mineValue={overview.data?.headline?.value} />}
+        {tab === 'holdings' && <Positions state={positions} plan={plan.data?.plan} />}
+        {tab === 'today' && <Today log={log} plan={plan} positions={positions} onAllHoldings={() => setTab('holdings')} />}
+      </TabPanel>
     </Layout>
   );
 };
