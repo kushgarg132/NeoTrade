@@ -2,6 +2,7 @@ import React from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { cn } from '../../utils/cn';
 import { useAuth } from '../../context/AuthContext';
+import { markNav } from '../../utils/navDirection';
 import { tabsFor, tabActive } from './tabs';
 
 /** Phone navigation: up to five tabs, thumb-reachable, safe-area aware. */
@@ -23,6 +24,8 @@ const BottomTabs = ({ counts = {} }) => {
               <NavLink
                 to={item.path}
                 end={item.path === '/'}
+                viewTransition
+                onClick={() => markNav('tab')}
                 aria-current={on ? 'page' : undefined}
                 className={cn(
                   'tap flex flex-col items-center justify-center gap-0.5 min-h-14 text-[12px] font-medium',
@@ -30,9 +33,9 @@ const BottomTabs = ({ counts = {} }) => {
                 )}
               >
                 <span className="relative">
-                  <item.icon className="w-6 h-6" strokeWidth={on ? 2.25 : 1.75} aria-hidden="true" />
+                  <item.icon className="w-6 h-6 transition-transform duration-[var(--dur-1)]" style={{ transform: on ? 'scale(1.08)' : undefined }} strokeWidth={on ? 2.25 : 1.75} aria-hidden="true" />
                   {n > 0 && (
-                    <span className="absolute -top-1.5 -right-2.5 min-w-4 px-1 rounded-full bg-[var(--accent)] text-[var(--accent-ink)] text-[12px] leading-4 text-center tabular-nums">
+                    <span key={n} className="toast-in absolute -top-1.5 -right-2.5 min-w-4 px-1 rounded-full bg-[var(--accent)] text-[var(--accent-ink)] text-[12px] leading-4 text-center tabular-nums">
                       {n}
                     </span>
                   )}

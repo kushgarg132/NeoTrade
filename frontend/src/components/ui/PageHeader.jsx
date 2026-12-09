@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronLeft } from 'lucide-react';
 import { backStep } from '../../utils/routes';
+import { markNav } from '../../utils/navDirection';
 
 /** Page title row. `back` is the parent path (or `true`): Back goes back in history when there is in-app history,
  * else to that path (utils/routes.js::backStep). `backLabel` names the parent beside the chevron. */
@@ -15,8 +16,9 @@ const PageHeader = ({ title, back, backLabel, right }) => {
       {back && (
         <button type="button" aria-label={aria} className={backCls} onClick={() => {
           const step = backStep(window.history.state?.idx ?? 0, back);
+          markNav('back');
           if (step === -1) navigate(-1);
-          else navigate(step, { replace: true });
+          else navigate(step, { replace: true, viewTransition: true });
         }}>{inner}</button>
       )}
       <h1 className="flex-1 min-w-0 truncate text-[22px] leading-7 font-bold tracking-[-0.02em] text-[var(--text)]">{title}</h1>

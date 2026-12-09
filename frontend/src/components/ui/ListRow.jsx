@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 import { toneText } from './tone';
 import StockIcon from './StockIcon';
+import { markNav } from '../../utils/navDirection';
 
 /** One list line: title + sub-line on the left, a value on the right. `to` links, `onClick` acts.
  *  `dense` is the 36 px trader-list row: more rows per glance, for lists only.
@@ -24,7 +25,7 @@ const ListRow = ({ title, sub, extra, right, rightTone = 'neutral', to, onClick,
   );
   const tap = to || onClick ? ' tap hover:bg-[var(--surface-2)] active:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]' : '';
   const cls = `flex w-full items-center gap-3 ${dense ? 'min-h-9 py-1' : 'min-h-14 py-2'} text-left border-b border-[var(--border)] last:border-b-0${tap}`;
-  if (to) return <Link to={to} className={cls}>{body}</Link>;
+  if (to) return <Link to={to} viewTransition onClick={() => markNav('push')} className={cls}>{body}</Link>;
   if (onClick) return <button type="button" onClick={onClick} className={cls}>{body}</button>;
   return <div className={cls}>{body}</div>;
 };

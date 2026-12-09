@@ -17,3 +17,16 @@ test('the right value blurs under hide-amounts unless marked public', () => {
   assert.match(src, /privateValue = true/);
   assert.match(src, /\$\{privateValue \? 'private ' : ''\}figure-md/);
 });
+
+test('linked rows push with a view transition', () => {
+  assert.match(src, /viewTransition/);
+  assert.match(src, /markNav\('push'\)/);
+});
+
+test('PageHeader marks back and BottomTabs marks tab', () => {
+  const rd = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
+  assert.match(rd('./PageHeader.jsx'), /markNav\('back'\)/);
+  const tabs = rd('../layout/BottomTabs.jsx');
+  assert.match(tabs, /markNav\('tab'\)/);
+  assert.match(tabs, /viewTransition/);
+});
