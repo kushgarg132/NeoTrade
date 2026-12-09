@@ -37,7 +37,7 @@ test('a pick row: two lines of facts and one status, linking only to the idea pa
   assert.match(list, /idea\.side/);
   assert.match(list, /% up/);
   assert.match(list, /pickStatus\(idea, \{ news: news\?\.\[key\], results: results\?\.\[key\] \}\)/);
-  assert.match(list, /to=\{`\/ideas\/\$\{encodeURIComponent\(idea\.id\)\}`\}/);
+  assert.match(list, /to=\{ideaPath\(idea\.id\)\}/);
   assert.doesNotMatch(list, /<BuyBar|<PickBar|<Button/);
 });
 
@@ -74,4 +74,10 @@ test('PickBar: Skip dismisses, Buy opens the order ticket at the pick levels', (
   assert.match(pickBar, /<OrderTicket symbol=\{idea\.symbol\} side="BUY" lastPrice=\{idea\.priceNow \?\? idea\.entry\} limitPrice=\{broken \? undefined : idea\.entryZone\?\.\[1\]\}/);
   assert.match(pickBar, /disabled=\{busy\}>Buy<\/Button>/);
   assert.match(pickBar, /variant=\{broken \? 'secondary' : 'primary'\}/); // quieter once the stop broke
+});
+
+test('the Experimental label stays on both lanes and the pick rows rise', () => {
+  assert.equal((page.match(/<Experimental/g) || []).length, 2);
+  assert.match(list, /className="rise /);
+  assert.match(list, /'--i': index/);
 });

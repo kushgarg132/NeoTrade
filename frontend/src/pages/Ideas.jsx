@@ -15,7 +15,8 @@ import { pct } from '../components/ui/format';
 import HoldingActions from '../components/ideas/HoldingActions';
 import HandledActions from '../components/ideas/HandledActions';
 import PickList from '../components/ideas/PickList';
-import { useLoad } from '../components/ideas/useLoad';
+import { useLoad } from '../utils/useLoad.js';
+import StillLoading from '../components/ui/StillLoading';
 import { useAuth } from '../context/AuthContext';
 import api, { endpoints } from '../utils/api';
 import { fetchIdeas } from '../hooks/useNeedCount';
@@ -25,14 +26,15 @@ import { actNowCount, noPickText } from '../utils/ideas';
 const FORWARD_NEEDED = 100; // scored forward picks before the record counts as measured (backend MIN_FORWARD)
 
 /** A lane: one card with its heading, count and note on top, its list inside (the list draws no card of its own). */
-const Lane = ({ id, title, count, note, children }) => (
+const Lane = ({ id, title, count, note, wide = false, children }) => (
   <section id={id} aria-labelledby={`${id}-h`} className="ui-card scroll-mt-20 rounded-[20px] border border-[var(--border)] bg-[var(--surface)] px-4 pt-4">
     <div className="flex items-baseline justify-between gap-3">
       <h2 id={`${id}-h`} className="text-[17px] font-bold tracking-[-0.01em] text-[var(--text)]">
         {title}{count > 0 && <span className="ml-2 text-[15px] font-medium tabular-nums text-[var(--text-muted)]">{count}</span>}
       </h2>
-      {note}
+      {note && !wide && note}
     </div>
+    {note && wide && <div className="mt-1 whitespace-nowrap overflow-hidden">{note}</div>}
     <div className="mt-1">{children}</div>
   </section>
 );
@@ -81,15 +83,15 @@ const Ideas = () => {
           </p>
         </Hero>
 
-        <Lane id="holdings" title="Decide on your holdings" count={nHold} note={<Experimental />}>
-          {acts.loading ? <div className="pb-4"><Skeleton rows={3} /></div>
+        <Lane id="holdings" title="Decide on your holdings" count={nHold} note={<Experimental />} wide>
+          {acts.loading ? <div className="pb-4">{acts.slow ? <StillLoading onRetry={acts.reload} /> : <Skeleton rows={3} />}</div>
             : acts.error ? <div className="pb-4"><ErrorLine message="Could not load your holdings alerts." onRetry={acts.reload} /></div>
             : <HoldingActions actions={acts.data} onChanged={() => { acts.reload(); fresh.reload(); }} />}
         </Lane>
 
         <Lane id="picks" title="New picks" count={nPicks}
           note={<span className="text-[13px] text-[var(--text-muted)]"><Term id="grade">A proven · B promising</Term></span>}>
-          {fresh.loading ? <div className="pb-4"><Skeleton rows={4} /></div>
+          {fresh.loading ? <div className="pb-4">{fresh.slow ? <StillLoading onRetry={fresh.reload} /> : <Skeleton rows={4} />}</div>
             : fresh.error ? <div className="pb-4"><ErrorLine message="Could not load ideas." onRetry={fresh.reload} /></div>
             : fresh.data.items.length === 0 ? (
               <div className="pb-2">

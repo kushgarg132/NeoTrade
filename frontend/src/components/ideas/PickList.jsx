@@ -8,6 +8,7 @@ import { pct, tone } from '../ui/format';
 import { toneText } from '../ui/tone';
 import StockIcon from '../ui/StockIcon';
 import { stockPath } from '../../utils/stocks';
+import { ideaPath } from '../../utils/routes';
 
 // Status colour by pickStatus kind: a dot and the words, no pill.
 const STATUS = {
@@ -29,7 +30,7 @@ const timeText = (idea) => (idea.kind === 'p' && idea.daysSince > 0 && idea.days
  * move. Line two: the status (a dot and its word) and the setup, then how sure and the time left. The row opens the
  * idea's page, where the levels and Skip / Buy live.
  */
-const Row = ({ idea, news, results }) => {
+const Row = ({ idea, news, results, index }) => {
   const key = bareSymbol(idea.symbol)?.toUpperCase();
   const status = pickStatus(idea, { news: news?.[key], results: results?.[key] });
   const move = idea.headline?.value;
@@ -37,17 +38,17 @@ const Row = ({ idea, news, results }) => {
   const sure = sureText(idea);
   const time = timeText(idea);
   return (
-    <li className="border-b border-[var(--border)] last:border-b-0">
+    <li className="rise border-b border-[var(--border)] last:border-b-0" style={{ '--i': index }}>
       {/* The row opens the idea (a full-row link under the content); the symbol on top opens the stock's page. */}
       <div className="relative -mx-2 px-2 py-3 rounded-[12px] hover:bg-[var(--surface-2)] has-[a:active]:bg-[var(--surface-2)]">
-      <Link to={`/ideas/${encodeURIComponent(idea.id)}`} aria-label={`Open the ${bareSymbol(idea.symbol)} idea`}
+      <Link to={ideaPath(idea.id)} aria-label={`Open the ${bareSymbol(idea.symbol)} idea`}
         className={`tap absolute inset-0 rounded-[12px] ${ring}`} />
       <div className="pointer-events-none relative flex items-center gap-3">
         <StockIcon symbol={idea.symbol} className="size-8" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <Link to={stockPath(idea.symbol)} className={`pointer-events-auto min-w-0 truncate text-[15px] font-bold text-[var(--text)] underline-offset-4 hover:underline rounded-[6px] ${ring}`}>{bareSymbol(idea.symbol)}</Link>
-            {GRADES[idea.grade] && <GradeTile grade={idea.grade} small />}
+            <Link to={stockPath(idea.symbol)} className={`pointer-events-auto inline-flex items-center min-h-11 min-w-0 truncate text-[15px] font-bold text-[var(--text)] underline-offset-4 hover:underline rounded-[6px] ${ring}`}>{bareSymbol(idea.symbol)}</Link>
+            {GRADES[idea.grade] && <span className="pointer-events-auto inline-flex min-h-11 min-w-11 items-center justify-center -mx-2"><GradeTile grade={idea.grade} small /></span>}
             {idea.side !== 'BUY' && <span className="text-[12px] font-bold uppercase tracking-[0.04em] text-[var(--loss)]">{idea.side}</span>}
             <span className={`ml-auto shrink-0 text-[15px] font-bold tabular-nums ${move != null && !broken ? toneText(tone(move)) : 'text-[var(--text-muted)]'}`}>
               {move != null ? pct(move, { sign: true, dp: 1 }) : '–'}
@@ -84,11 +85,11 @@ const Row = ({ idea, news, results }) => {
  */
 const PickList = ({ items, news, results, showUnproven, onToggleUnproven, hiddenCount, hiddenReason }) => {
   const { engine, ranked, unproven } = rankPicks(items);
-  const rows = (list) => list.map((idea) => <Row key={idea.id} idea={idea} news={news} results={results} />);
+  const rows = (list, from = 0) => list.map((idea, i) => <Row key={idea.id} idea={idea} news={news} results={results} index={from + i} />);
   return (
     <>
       {engine.length + ranked.length > 0
-        ? <ul>{rows(engine)}{rows(ranked)}</ul>
+        ? <ul>{rows(engine)}{rows(ranked, engine.length)}</ul>
         : <p className="py-4 text-[14px] text-[var(--text-muted)]">No proven setup has fired right now. The ones below have no edge over the average stock so far.</p>}
       {unproven.length > 0 && (
         <div className="border-t border-[var(--border)]">
