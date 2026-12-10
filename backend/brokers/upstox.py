@@ -104,6 +104,7 @@ from backend.data.feeds.live_upstox import UpstoxMarketFeed
 from backend.instruments.models import Instrument
 
 _AUTHORIZE_URL = "https://api.upstox.com/v2/login/authorization/dialog"
+_TOTP_LOGIN_URL = "https://api.upstox.com/v2/totp-login/authorization/token"
 _QUOTE_URL = "https://api.upstox.com/v2/market-quote/quotes"
 QUOTE_BATCH = 500  # instrument keys per call
 # Market-wide and refreshed daily, while an adapter is built per request: one copy, one download a day.
@@ -210,6 +211,32 @@ class UpstoxAdapter:
         now = datetime.now(timezone.utc)
         await self._redis.set(self._key, access_token, ex=ttl_seconds_until(now, hour=3, minute=30))
         return access_token
+
+    async def auto_connect(self, pin: str, totp_secret: str) -> str:
+        """Upstox's own unattended login (Get Token via TOTP): the user's
+        6-digit PIN plus a TOTP made from their stored secret. Individual apps
+        only, TOTP must be on in the Upstox account. A new token revokes the
+        app's previous one."""
+        from backend.auth.totp import totp_now
+
+        if not self._api_key:
+            raise RuntimeError("Cannot auto-login to Upstox: API key is not configured")
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.post(
+                _TOTP_LOGIN_URL, json={"totp": totp_now(totp_secret), "pin": pin},
+                headers={"accept": "application/json", "x-api-key": self._api_key},
+            )
+        try:
+            body = resp.json()
+        except ValueError:
+            body = {}
+        token = body.get("access_token") or (body.get("data") or {}).get("access_token")
+        if resp.status_code != 200 or not token:
+            errors = body.get("errors") or [{}]
+            raise RuntimeError(f"Upstox rejected the auto-login: {errors[0].get('message') or f'HTTP {resp.status_code}'}")
+        now = datetime.now(timezone.utc)
+        await self._redis.set(self._key, token, ex=ttl_seconds_until(now, hour=3, minute=30))
+        return token
 
     async def get_access_token(self) -> Optional[str]:
         return await self._redis.get(self._key)

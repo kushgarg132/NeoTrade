@@ -22,7 +22,8 @@ The FastAPI process that everything else plugs into: `backend/server.py` builds 
 | `backend/auth/store.py` | `users` collection; role derived from `ADMIN_EMAILS` | `UserStore.upsert_from_google`, `_role_for` |
 | `backend/auth/models.py` | `User` model | `auth/models.py::User` |
 | `backend/auth/refresh_store.py` | opaque hashed refresh tokens, rotation + replay detection | `RefreshTokenStore.issue/rotate/revoke/revoke_all`, `ROTATION_GRACE` |
-| `backend/auth/broker_credentials.py` | per-user Fernet-encrypted broker API keys | `BrokerCredentialStore`, `get_credential_store`, `fernet_from_settings`, `CredentialEncryptionUnavailable` |
+| `backend/auth/broker_credentials.py` | per-user Fernet-encrypted broker API keys, plus the opt-in auto-login PIN + TOTP secret | `BrokerCredentialStore` (`save_auto_login`, `get_auto_login`, `record_auto_login`, `auto_login_targets`), `get_credential_store`, `fernet_from_settings`, `CredentialEncryptionUnavailable` |
+| `backend/auth/totp.py` | stdlib RFC 6238 TOTP from a stored secret | `totp_now`, `normalize_secret` |
 | `backend/auth/kite_session.py` | Kite login/token lifecycle, token cached in Redis to 06:00 IST | `KiteSessionManager`, `next_6am_ist`, `_redis_key` |
 | `backend/core/clock.py` | `Clock` protocol; engine code must not call `datetime.now` | `SystemClock`, `SimClock` |
 | `backend/core/market_calendar.py` | NSE cash-market calendar: weekends + static holiday set (2026 official from NSE's holiday API, 2027 provisional); every "is the market open / last session / due date" check routes here | `is_trading_day`, `previous_trading_day`, `next_trading_day`, `last_trading_day`, `add_trading_days`, `trading_days_between`, `is_last_trading_day_of_week`, `market_phase` (pre/session/post/closed, IST), `next_open` |
@@ -60,7 +61,7 @@ Mongo (db `DATABASE_NAME`, default `stock_investor_db`; datetimes come back tz-a
 |---|---|---|---|
 | `users` | `id` (uuid), `google_sub`, `email`, `name`, `picture`, `role`, `created_at` | unique `google_sub` (`auth/store.py::ensure_indexes`) | `upsert_from_google` on every login (role re-derived); read by `get_current_user` per request |
 | `refresh_tokens` | `token_hash` (sha256), `user_id`, `expires_at`, `revoked_at`, `rotated` | unique `token_hash`; `(user_id, revoked_at)`; TTL on `expires_at` (0 s) | `RefreshTokenStore` |
-| `broker_credentials` | `user_id`, `broker`, `api_key_enc`, `api_secret_enc`, `extra_enc`, `api_key_masked` | unique `(user_id, broker)` | settings router writes; broker adapters read |
+| `broker_credentials` | `user_id`, `broker`, `api_key_enc`, `api_secret_enc`, `extra_enc`, `api_key_masked`, `auto_login` {`pin_enc`, `totp_secret_enc`, `enabled`, `failures`, `last_ok`, `last_error`} | unique `(user_id, broker)` | settings router writes; broker adapters read |
 | `user_prefs` | `user_id` + `prefs.py::DEFAULTS` keys (below) | unique `user_id` | `PrefsStore`; read everywhere (scheduler, engine, guardrails) |
 | `user_profiles` | `_id`=user id, `display_name`, `experience`, `risk_appetite`, `styles`, `horizon`, `goals`, `favour`, `avoid`, `constraints`, `about_me`, `answer_style`, `memories[{id,text,source,created_at}]` | none | `ProfileStore`; chat/AI read |
 | `app_settings` | one doc `_id:"singleton"`: `llm_model`, `llm_tiers.{fast,standard,deep}`, `llm_features_off[]`, `portfolio_verdicts` ("admin"/"all"), `lab_enabled` | none | admin routes write; `_refresh` reads (30 s) |
@@ -122,7 +123,7 @@ All times IST. Background loops start in `jobs.py::start_loops`, called by the `
 - Every router except `auth`, `ws`, `news`, `agents`, `market_data` and the root/health/docs routes is mounted with `get_current_user` (`server.py` include_router calls); those three carry no router dependency, so each handler states its own auth (guest-readable ones use `get_optional_user` or none, the rest `get_current_user`/`require_admin`); nothing takes a user id from the URL or body: handlers use `user.id` (watchlist, profile, journal note ids are prefix-checked `routers/journal.py::set_round_trip_note`).
 - Deployment-wide changes need `require_admin`: model, tiers, feature switches, Lab, portfolio-verdicts audience, backlog, system status, usage, picks, beta metrics and the beta user list. Role is re-derived from `ADMIN_EMAILS` on each login, so revoking needs an env edit plus re-login (`auth/store.py::_role_for`).
 - Refresh tokens: only the SHA-256 is stored, rotation kills the old token, a replay beyond 10 s revokes the whole chain (`refresh_store.py::rotate`). The refresh cookie is path-scoped to `/api/v1/auth`.
-- Broker credentials are refused rather than stored in plaintext when `CREDENTIAL_ENCRYPTION_KEY` is unset (`broker_credentials.py::save` raises `CredentialEncryptionUnavailable`; the route returns 503). `GET /settings/broker-credentials` returns only `configured` + masked key. Per-user Kite token key is scoped by user id (`kite_session.py::_redis_key`).
+- Broker credentials are refused rather than stored in plaintext when `CREDENTIAL_ENCRYPTION_KEY` is unset (`broker_credentials.py::save` raises `CredentialEncryptionUnavailable`; the route returns 503). `GET /settings/broker-credentials` returns only `configured` + masked key. The auto-login PIN and TOTP secret are never returned: `PUT /broker/{broker}/auto-login` (`routers/broker.py::broker_auto_login_on`) tests one real login and stores them only if it works; `DELETE` wipes them. Only adapters with `auto_connect` (Upstox) support it; Kite has none, by Zerodha's manual-login rule. Per-user Kite token key is scoped by user id (`kite_session.py::_redis_key`).
 - Google ID tokens with `email_verified is False` are refused because the email decides admin (`auth/google.py:38`).
 - Browsers cannot set WS headers, so the JWT rides `?token=`; the origin is checked by hand because CORS middleware does not cover WebSocket handshakes (`ws/routes.py` module docstring). `log_redaction.install()` (`server.py:50`) strips `token=` and `bot<id>:<secret>` from every handler and traceback.
 - Events never cross users: `Hub.deliver` matches `message["user_id"]` and topic (`ws/hub.py:102`, tests `test_ws_hub.py`).
@@ -256,6 +257,8 @@ Generated from `app.routes` (FastAPI 0.141 `_IncludedRouter` walked for prefix a
 | GET | `/api/v1/broker/{broker}/login-url` | `backend/routers/broker.py::broker_login_url` | user |
 | POST | `/api/v1/broker/{broker}/connect` | `backend/routers/broker.py::broker_connect` | user |
 | POST | `/api/v1/broker/{broker}/disconnect` | `backend/routers/broker.py::broker_disconnect` | user |
+| PUT | `/api/v1/broker/{broker}/auto-login` | `backend/routers/broker.py::broker_auto_login_on` | user |
+| DELETE | `/api/v1/broker/{broker}/auto-login` | `backend/routers/broker.py::broker_auto_login_off` | user |
 | GET | `/api/v1/journal` | `backend/routers/journal.py::get_journal` | user |
 | POST | `/api/v1/journal/sync` | `backend/routers/journal.py::sync_journal` | user |
 | POST | `/api/v1/imports/cas` | `backend/routers/imports.py::import_cas` | user |

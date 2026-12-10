@@ -29,7 +29,10 @@ Everything that runs on its own, how code reaches production, and how the doors 
     events, then a "Since last update" block of everything queued since the last digest, with
     buttons to open the app. Skipped when the pass runs as the 09:20 catch-up.
 
-Before the open, the autorun tick sends the 08:30 / 09:05 login reminder and, from 08:45, the
+From 07:30 on trading days the tick logs in every broker with daily auto-login on
+(`autorun.py::_auto_logins`; Upstox only, via its PIN + TOTP API; two failures in a row turn it off
+and send an alert). Before the open, it sends the 08:30 / 09:05 login reminder for any broker still
+logged out and, from 08:45, the
 pre-market Telegram (`digest.py::send_premarket`, once a day): value and yesterday's move,
 news on your holdings since the close, the autopilot's mode, then the same "Since last update" block.
 

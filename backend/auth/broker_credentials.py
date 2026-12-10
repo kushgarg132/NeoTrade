@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from cryptography.fernet import Fernet
+from pymongo import ReturnDocument
 
 
 class CredentialEncryptionUnavailable(RuntimeError):
@@ -113,3 +114,65 @@ class BrokerCredentialStore:
 
     async def delete(self, user_id: str, broker: str) -> None:
         await self.collection.delete_one({"user_id": user_id, "broker": broker})
+
+    # -- Daily auto-login (opt-in): the broker PIN and TOTP secret, encrypted
+    # like the keys above and kept on the same document, so deleting the
+    # credentials deletes these too. Never returned by any API.
+
+    async def save_auto_login(self, user_id: str, broker: str, pin: str, totp_secret: str) -> None:
+        if self._fernet is None:
+            raise CredentialEncryptionUnavailable(
+                "CREDENTIAL_ENCRYPTION_KEY is not configured; refusing to store credentials"
+            )
+        await self.collection.update_one({"user_id": user_id, "broker": broker}, {"$set": {"auto_login": {
+            "pin_enc": self._fernet.encrypt(pin.encode()).decode(),
+            "totp_secret_enc": self._fernet.encrypt(totp_secret.encode()).decode(),
+            "enabled": True, "failures": 0, "last_ok": datetime.now(timezone.utc), "last_error": None,
+        }}})
+
+    async def get_auto_login(self, user_id: str, broker: str) -> Optional[dict]:
+        """{"pin", "totp_secret"} while auto-login is on, else None."""
+        doc = await self.collection.find_one({"user_id": user_id, "broker": broker})
+        auto = (doc or {}).get("auto_login")
+        if not auto or not auto.get("enabled") or self._fernet is None:
+            return None
+        return {
+            "pin": self._fernet.decrypt(auto["pin_enc"].encode()).decode(),
+            "totp_secret": self._fernet.decrypt(auto["totp_secret_enc"].encode()).decode(),
+        }
+
+    async def auto_login_status(self, user_id: str, broker: str) -> dict:
+        doc = await self.collection.find_one({"user_id": user_id, "broker": broker})
+        auto = (doc or {}).get("auto_login")
+        if not auto:
+            return {"configured": False, "enabled": False, "last_ok": None, "last_error": None}
+        return {"configured": True, "enabled": bool(auto.get("enabled")),
+                "last_ok": auto.get("last_ok"), "last_error": auto.get("last_error")}
+
+    async def record_auto_login(self, user_id: str, broker: str, error: Optional[str] = None,
+                                max_failures: int = 2) -> bool:
+        """Logs one attempt. Returns True when this failure turned auto-login
+        off: repeated bad PINs can lock the broker account, so it stops."""
+        key = {"user_id": user_id, "broker": broker}
+        if error is None:
+            await self.collection.update_one(key, {"$set": {
+                "auto_login.failures": 0, "auto_login.last_ok": datetime.now(timezone.utc),
+                "auto_login.last_error": None,
+            }})
+            return False
+        doc = await self.collection.find_one_and_update(
+            key, {"$inc": {"auto_login.failures": 1}, "$set": {"auto_login.last_error": error}},
+            return_document=ReturnDocument.AFTER,
+        )
+        if doc and doc.get("auto_login", {}).get("failures", 0) >= max_failures:
+            await self.collection.update_one(key, {"$set": {"auto_login.enabled": False}})
+            return True
+        return False
+
+    async def clear_auto_login(self, user_id: str, broker: str) -> None:
+        await self.collection.update_one({"user_id": user_id, "broker": broker}, {"$unset": {"auto_login": ""}})
+
+    async def auto_login_targets(self) -> list[tuple[str, str]]:
+        """(user_id, broker) for every user with auto-login on."""
+        rows = await self.collection.find({"auto_login.enabled": True}, {"user_id": 1, "broker": 1}).to_list(length=None)
+        return [(r["user_id"], r["broker"]) for r in rows]

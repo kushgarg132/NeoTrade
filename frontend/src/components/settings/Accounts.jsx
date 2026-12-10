@@ -80,6 +80,75 @@ const BrokerRole = ({ broker }) => {
   );
 };
 
+/** Daily unattended login with the broker's own TOTP API (Upstox only;
+    backend/engine/autorun.py::_auto_logins). The PIN and TOTP secret are
+    stored encrypted and never sent back. */
+const AutoLogin = ({ broker, status, onChange }) => {
+  const [pin, setPin] = useState('');
+  const [secret, setSecret] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState(null);
+
+  const run = async (call) => {
+    setBusy(true);
+    setNote(null);
+    try {
+      await call();
+      setPin('');
+      setSecret('');
+      await onChange();
+    } catch (err) {
+      setNote(err?.response?.data?.detail || 'Could not save.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const turnOn = () => run(() => api.put(endpoints.broker.autoLogin(broker), { pin: pin.trim(), totp_secret: secret.trim() }));
+  const turnOff = () => run(() => api.delete(endpoints.broker.autoLogin(broker)));
+  const when = (iso) => (iso ? new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : null);
+
+  return (
+    <div className="mt-4 pt-3 border-t border-[var(--border)] space-y-3">
+      <p className="text-[14px] font-medium text-[var(--text)]">Daily auto-login</p>
+      {status.enabled ? (
+        <>
+          <p className="text-[13px] text-[var(--text-muted)]">
+            On. Logs in by itself from 7:30 AM on trading days.
+            {status.last_ok && ` Last login ${when(status.last_ok)}.`}
+          </p>
+          <Button variant="secondary" size="sm" onClick={turnOff} disabled={busy}>
+            Turn off and delete PIN
+          </Button>
+        </>
+      ) : (
+        <>
+          {status.configured && status.last_error && (
+            <p className="text-[13px] text-[var(--loss)]">Turned off after failing: {status.last_error}</p>
+          )}
+          <p className="text-[13px] text-[var(--text-muted)]">
+            Turn on TOTP in your Upstox account first. Paste the setup key shown under the QR code (the text your
+            authenticator app saved) and your 6-digit PIN. Both are stored encrypted. Anyone holding them can log in
+            to your account, so turn this off if you stop using it.
+          </p>
+          <TextField
+            id="auto-pin" label="PIN" type="password" inputMode="numeric" maxLength={6}
+            value={pin} onChange={(e) => setPin(e.target.value)}
+          />
+          <TextField
+            id="auto-secret" label="TOTP setup key" type="password"
+            value={secret} onChange={(e) => setSecret(e.target.value)}
+          />
+          <Button variant="primary" size="sm" onClick={turnOn} disabled={busy || pin.trim().length !== 6 || !secret.trim()}>
+            {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+            Test and turn on
+          </Button>
+        </>
+      )}
+      {note && <p className="text-[13px] text-[var(--loss)]">{note}</p>}
+    </div>
+  );
+};
+
 const BrokerSheet = () => {
   // A broker's redirect lands here: Upstox appends ?code=, Kite ?request_token=.
   const [searchParams, setSearchParams] = useSearchParams();
@@ -358,6 +427,10 @@ const BrokerSheet = () => {
               : 'The code is single-use and expires in minutes. Sessions end daily at 3:30 AM IST.'}
           </p>
         </div>
+      )}
+
+      {state.state !== 'UNCONFIGURED' && state.auto_login && (
+        <AutoLogin broker={broker} status={state.auto_login} onChange={() => refresh(broker)} />
       )}
 
       {note && <p className="mt-3 text-sm text-[var(--text-muted)]">{note}</p>}

@@ -83,7 +83,7 @@ def test_status_tells_the_ui_what_to_do_next(monkeypatch):
     resp = _client(_FakeAdapter(), monkeypatch).get("/api/v1/broker/kite/status")
 
     assert resp.status_code == 200
-    assert resp.json() == {"state": "NEEDS_LOGIN", "connected": False, "action": "Connect your account"}
+    assert resp.json() == {"state": "NEEDS_LOGIN", "connected": False, "action": "Connect your account", "auto_login": None}
 
 
 def test_an_active_session_needs_no_action(monkeypatch):

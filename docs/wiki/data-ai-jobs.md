@@ -194,6 +194,7 @@ All times IST. `in_session` = NSE trading day (`core/market_calendar.py::is_trad
 | Daily pass catch-up | API | first tick at/after 09:20 when `last_pass` < previous trading day | `autorun.py::_longterm_pass` then `_catch_up` then `scheduler._run_locked(pass_day=missed)` | same lock; background task |
 | Nightly learning | API (daily pass) | 16:00 pass; weekly note Fridays | `scheduler.py::_learn` | Lab "nightly learning" |
 | Auto-run tick | API (every worker) | 60s | `autorun.py::autorun_loop` then `tick` | long-term pass, rotation, reminders; intraday runs start by hand |
+| Broker auto-login | API | trading days 07:30 to 15:30, per user with auto-login on and session not ACTIVE; 2 failures in a row turn it off + `action` alert | `autorun.py::_auto_logins` | SET NX `autologin:try:{user}:{broker}`, 5 min |
 | Login reminders | API | 08:30 to 09:05 ("early"), 09:05 to 09:15 ("late"), once each per user | `autorun.py::_login_reminders` | SET NX per user/day/slot |
 | Pre-market digest | API | 08:45 to 09:15, once a day per user | `portfolio/digest.py::send_premarket` | `digest:pre:{user}:{date}` |
 | AI summary: Your day | API (with the digests) | with the 08:45 pre-market digest (08:45 to 09:15) and with the post-close digest after the 16:00 pass; 2 calls per user per day | `digest.py::_day_summary` then `summaries/day.py::generate` | `summary:day:{user}:{date}:{phase}` SET NX 30h; feature `portfolio` (fast); failure waits 6h |

@@ -28,6 +28,8 @@ _TOKEN = str(uuid.uuid4())  # this process, in the locks below
 INTERVAL_SECONDS = 60
 SESSION_OPEN, SESSION_CLOSE = time(9, 15), time(15, 30)
 LOGIN_REMIND, LOGIN_REMIND_AGAIN = time(8, 30), time(9, 5)
+AUTO_LOGIN_FROM = time(7, 30)  # before the 08:30 reminder, which then covers a failed one
+AUTO_LOGIN_RETRY_MS = 5 * 60_000
 
 LONGTERM_PREF = "auto_paper_longterm"
 EXIT_CHECK_MINUTES = 15
@@ -51,6 +53,10 @@ async def tick(db, redis, now: Optional[datetime] = None) -> dict:
     if redis is None:
         return done
 
+    try:
+        await _auto_logins(db, redis, now)
+    except Exception as exc:
+        logger.warning("auto-logins failed: %s", exc)
     try:
         await _login_reminders(db, redis, now)
     except Exception as exc:
@@ -202,6 +208,44 @@ async def _catch_up(db, redis, day) -> None:
         await scheduler._run_locked(db, redis, pass_day=day)
     except Exception as exc:
         logger.exception("catch-up daily pass for %s failed: %s", day, exc)
+
+
+async def _auto_logins(db, redis, now: datetime, get_adapter=None) -> None:
+    """Trading days 07:30 to the close: logs in every user who turned on
+    auto-login (backend/routers/broker.py) and whose session is not ACTIVE,
+    at most once per broker every 5 minutes. Two failures in a row turn it
+    off and send an alert; the 08:30 reminder then asks for a manual login."""
+    from backend import alerts
+    from backend.auth.broker_credentials import get_credential_store
+    from backend.brokers.registry import get_broker_adapter
+
+    local = now.astimezone(IST)
+    if not is_trading_day(local.date()) or not (AUTO_LOGIN_FROM <= local.time() < SESSION_CLOSE):
+        return
+    get_adapter = get_adapter or get_broker_adapter
+    store = get_credential_store()
+    for user_id, broker in await store.auto_login_targets():
+        if not await redis.set(f"autologin:try:{user_id}:{broker}", _TOKEN, nx=True, px=AUTO_LOGIN_RETRY_MS):
+            continue
+        try:
+            adapter = await get_adapter(broker, user_id, store, redis)
+            if (await adapter.state()).value == "ACTIVE":
+                continue
+            secrets = await store.get_auto_login(user_id, broker)
+            if not secrets:
+                continue
+            await adapter.auto_connect(**secrets)
+        except Exception as exc:
+            error = str(exc)[:200] if isinstance(exc, RuntimeError) else type(exc).__name__
+            logger.warning("auto-login: %s for %s failed: %s", broker, user_id, error)
+            if await store.record_auto_login(user_id, broker, error=error):
+                name = broker.replace("_", " ").title()
+                await alerts.alert(db, user_id, "action", f"{name} auto-login turned off",
+                                   [error, "It failed twice. Log in by hand, then turn it on again in Settings."],
+                                   buttons=[row] if (row := alerts.open_button("/settings")) else None)
+            continue
+        await store.record_auto_login(user_id, broker)
+        logger.info("auto-login: %s for %s ok", broker, user_id)
 
 
 async def _login_reminders(db, redis, now: datetime, get_adapter=None) -> None:

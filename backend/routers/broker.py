@@ -67,6 +67,8 @@ async def broker_status(
         "state": state.value,
         "connected": state == BrokerSessionState.ACTIVE,
         "action": _ACTION[state],
+        # None: this broker has no unattended login (Kite, by Zerodha's rule).
+        "auto_login": await credentials.auto_login_status(user.id, broker) if hasattr(adapter, "auto_connect") else None,
     }
 
 
@@ -137,3 +139,55 @@ async def broker_disconnect(
     adapter = await _adapter(broker, user, credentials)
     await adapter.disconnect()
     return {"state": (await adapter.state()).value, "connected": False}
+
+
+class AutoLoginRequest(BaseModel):
+    pin: str
+    totp_secret: str
+
+
+@router.put("/{broker}/auto-login")
+async def broker_auto_login_on(
+    broker: str,
+    body: AutoLoginRequest,
+    user: User = Depends(get_current_user),
+    credentials: BrokerCredentialStore = Depends(get_credential_store),
+):
+    """Turns on the daily unattended login (backend/engine/autorun.py::_auto_logins).
+    Logs in once now with what was given and stores it only if that works."""
+    from backend.auth.broker_credentials import CredentialEncryptionUnavailable
+    from backend.auth.totp import normalize_secret
+
+    adapter = await _adapter(broker, user, credentials)
+    if not hasattr(adapter, "auto_connect"):
+        raise HTTPException(status_code=400, detail=f"{broker} has no unattended login")
+    pin = body.pin.strip()
+    if not (pin.isdigit() and len(pin) == 6):
+        raise HTTPException(status_code=422, detail="The PIN is 6 digits")
+    try:
+        secret = normalize_secret(body.totp_secret)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="That is not a TOTP secret (letters A-Z and digits 2-7)")
+    try:
+        await adapter.auto_connect(pin=pin, totp_secret=secret)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        logger.warning("%s auto-login test failed for user %s: %s", broker, user.id, type(exc).__name__)
+        raise HTTPException(status_code=502, detail=f"{broker} could not be reached")
+    try:
+        await credentials.save_auto_login(user.id, broker, pin, secret)
+    except CredentialEncryptionUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    return await credentials.auto_login_status(user.id, broker)
+
+
+@router.delete("/{broker}/auto-login")
+async def broker_auto_login_off(
+    broker: str,
+    user: User = Depends(get_current_user),
+    credentials: BrokerCredentialStore = Depends(get_credential_store),
+):
+    """Deletes the stored PIN and TOTP secret."""
+    await credentials.clear_auto_login(user.id, broker)
+    return await credentials.auto_login_status(user.id, broker)

@@ -271,6 +271,7 @@ export const endpoints = {
     loginUrl: (broker) => `/broker/${broker}/login-url`,
     connect: (broker) => `/broker/${broker}/connect`,
     disconnect: (broker) => `/broker/${broker}/disconnect`,
+    autoLogin: (broker) => `/broker/${broker}/auto-login`,
   },
   orders: {
     propose: '/orders/propose',
