@@ -17,7 +17,8 @@ import { AiMarkdown } from '../ai/AiSummary';
 import useStored from '../../hooks/useStored';
 import useSection from '../../hooks/useSection';
 import { breadthWord, isClosed } from '../../utils/market';
-import { asOf, formatDateTime } from '../../utils/formatters';
+import { Sparkles } from 'lucide-react';
+import { asOf, formatClock, formatDateTime } from '../../utils/formatters';
 import { stockPath } from '../../utils/stocks';
 import { indexPath, breadthPath } from '../../utils/routes';
 import { useAuth } from '../../context/AuthContext';
@@ -40,14 +41,25 @@ const Story = () => {
   const { data, status, retry } = useStored(endpoints.marketBrief);
   const [open, setOpen] = useState(false);
   const shown = REGIME[data?.regime];
+
+  // Regime, the AI mark and when it was written share the title row: the body starts with the story.
+  const written = data?.as_of && (new Date(data.as_of).toDateString() === new Date().toDateString() ? formatClock(data.as_of) : formatDateTime(data.as_of));
+  const head = (
+    <span className="flex shrink-0 items-center gap-2">
+      {status === 'ok' && shown && <Badge kind={shown.kind}>{shown.label}</Badge>}
+      <span className="inline-flex items-center gap-1 whitespace-nowrap text-[12px] font-medium text-[var(--text-muted)]">
+        <Sparkles className="w-3.5 h-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+        {status === 'ok' && written ? <span aria-label={`AI summary, written ${written}`}>AI · {written}</span> : 'AI summary'}
+      </span>
+    </span>
+  );
   return (
-    <Card title={closed() ? 'Market · last session' : 'Market today'} action={<span className="text-[13px] text-[var(--text-muted)]">AI summary</span>}>
+    <Card title={closed() ? 'Market · last session' : 'Market today'} action={head}>
       {status === 'loading' ? <Skeleton rows={3} />
         : status === 'error' ? <ErrorLine message="Could not load the market brief." onRetry={retry} />
         : status === 'empty' ? <Empty title="No brief yet" body="The market brief appears once the news desk has written one." action={refresh(retry)} />
         : (
           <div className="space-y-2">
-            {shown && <Badge kind={shown.kind}>{shown.label}</Badge>}
             <AiMarkdown text={data.text} collapse={false} title="Market today" ask={open} previewClass={open ? undefined : 'line-clamp-3'} />
             {data.text.length > 140 && (
               <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
@@ -55,7 +67,6 @@ const Story = () => {
                 {open ? 'Show less' : 'Read more'}
               </button>
             )}
-            {data.as_of && <p className="text-[12px] text-[var(--text-muted)]">Written {formatDateTime(data.as_of)}</p>}
           </div>
         )}
     </Card>
@@ -241,8 +252,11 @@ const Today = () => {
   const status = asOf(Math.max(0, ...(data || []).map((r) => (typeof r.at === 'number' ? r.at : 0))) || null);
   return (
     <div className="space-y-3">
-      {status && <p className={`text-[13px] ${status.stale ? 'text-[var(--warn)]' : 'text-[var(--text-muted)]'}`}>{status.text}</p>}
-      {nifty && <Hero to={indexPath('^NSEI')} label="NIFTY 50" value={nifty.value} format={points} privateValue={false}
+      {/* The freshness line rides in the hero's label row; it stands alone only when there is no NIFTY row. */}
+      {status && !nifty && <p className={`text-[13px] ${status.stale ? 'text-[var(--warn)]' : 'text-[var(--text-muted)]'}`}>{status.text}</p>}
+      {nifty && <Hero to={indexPath('^NSEI')}
+        label={<span className="flex items-center justify-between gap-3">NIFTY 50{status && <span className={`tabular-nums ${status.stale ? 'text-[var(--warn)]' : ''}`}>{status.text}</span>}</span>}
+        value={nifty.value} format={points} privateValue={false}
         change={<DeltaChip value={nifty.change} pct={nifty.percent} format={points} privateValue={false} />} />}
       <Story />
       <Indices data={data} error={error} retry={retry} />

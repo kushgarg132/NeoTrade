@@ -28,7 +28,7 @@ test('breadth word is shown', () => {
 
 test('NIFTY hero on Today, only when ^NSEI row exists', () => {
   assert.match(src, /<Hero to=\{indexPath\('\^NSEI'\)\}/);
-  assert.match(src, /label="NIFTY 50"/);
+  assert.match(src, />NIFTY 50{status && /); // the as-of time rides in the hero's label row
   assert.match(src, /format=\{points\}/);
   assert.match(src, /privateValue=\{false\}/);
   assert.match(src, /nifty && <Hero/);
