@@ -30,7 +30,7 @@ const AiAccount = ({ ap, pnl, card, failed, onRetry }) => {
   return (
     <Hero label={(
       <span className="flex items-center justify-between gap-3">
-        <span className="flex items-center gap-2">AI account <Badge kind={ap?.live ? 'live' : 'paper'}>{ap?.live ? 'Live' : 'Paper'}</Badge></span>
+        <span className="flex items-center gap-2"><Badge kind={ap?.live ? 'live' : 'paper'}>{ap?.live ? 'Live' : 'Paper'}</Badge></span>
         <Link to="/ai" className="inline-flex items-center gap-0.5 min-h-11 -my-3 text-[13px] font-semibold text-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-[8px]">
           Open AI <ChevronRight className="w-4 h-4" aria-hidden="true" />
         </Link>
@@ -68,7 +68,7 @@ const YourAccount = ({ headline, nifty, phase, meta, failed, onRetry, children }
   return (
     <Hero label={(
       <span className="flex items-center justify-between gap-3">
-        Your account
+        <span className={meta?.stale ? 'text-[var(--warn)]' : undefined}>{meta?.text}</span>
         <Link to="/money" className="inline-flex items-center gap-0.5 min-h-11 -my-3 text-[13px] font-semibold text-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-[8px]">
           Your money <ChevronRight className="w-4 h-4" aria-hidden="true" />
         </Link>
@@ -87,7 +87,6 @@ const YourAccount = ({ headline, nifty, phase, meta, failed, onRetry, children }
           {typeof headline.pnl_pct === 'number' && <> ({pct(headline.pnl_pct / 100, { sign: true, dp: 1 })})</>}
         </p>
       )}
-      {meta && <div className={`mt-1 text-[12px] ${meta.stale ? 'text-[var(--warn)]' : 'text-[var(--text-muted)]'}`}>{meta.text}</div>}
       {(xAhead !== null || children) && (
         // The glance stops at the line above; XIRR and the goal are a tap away (native <details>, keyboard included).
         <details className="group mt-3 border-t border-[var(--border)]">

@@ -146,10 +146,13 @@ const MemberHome = () => {
     return (
       <div className="space-y-5">
         {/* Kill switch, live armed and expired logins are the shell's status strip (Layout), on every page. */}
-        <p className="flex items-center gap-2 min-h-8 text-[14px] font-medium text-[var(--text-muted)]">
-          <span aria-hidden="true" className={`w-2 h-2 rounded-full ${today.phase === 'session' ? 'bg-[var(--gain)]' : 'bg-[var(--text-muted)]'}`} />
-          {phaseLabel(today.phase)}{opens && ` · ${opens}`}
-        </p>
+        {/* While NSE trades the header's "Open" already says it; the line earns its row only when it adds the next open. */}
+        {today.phase !== 'session' && (
+          <p className="flex items-center gap-2 min-h-8 text-[14px] font-medium text-[var(--text-muted)]">
+            <span aria-hidden="true" className="w-2 h-2 rounded-full bg-[var(--text-muted)]" />
+            {phaseLabel(today.phase)}{opens && ` · ${opens}`}
+          </p>
+        )}
         <HeroRow ap={today.autopilot} aiPnl={pnl} aiCard={card} aiFailed={failed.ai} headline={headline} nifty={nifty} phase={today.phase} failed={failed.money} onRetry={load} meta={meta('money', h.money.meta)}>
           <GoalTile compact />
         </HeroRow>

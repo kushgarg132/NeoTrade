@@ -52,7 +52,7 @@ test('HeroRow uses Hero and DeltaChip and keeps the NIFTY gap and meta lines', (
   assert.match(row, /import DeltaChip /);
   assert.match(row, /NIFTY/);
   assert.match(row, /vsNifty\(headline\.day_change_pct, idx\)/); // the gap in words (utils/home.js::vsNifty)
-  assert.match(row, /meta\.text/);
+  assert.match(row, /meta\?\.text/); // the as-of time sits in the label row, where the segmented switch made "Your account" redundant
 });
 
 test('Task 7: Tabs panel + sliding pill, chip toggle pref, Segmented slides', () => {

@@ -81,7 +81,8 @@ export const alerts = (today) => {
   if (armed?.autopilot) out.push({ id: 'live', text: 'Live money armed: autopilot', to: '/ai', action: 'Stop' });
   for (const [role, info] of Object.entries(t.accounts || {})) {
     if (info && info.state !== 'ACTIVE') {
-      out.push({ id: `login-${role}`, text: `${BROKERS[info.broker] || info.broker || 'Broker'}${role === 'ai' ? ' (AI)' : ''} login expired`, to: '/settings/brokers', login: info.broker, action: 'Log in' });
+      const name = `${BROKERS[info.broker] || info.broker || 'Broker'}${role === 'ai' ? ' (AI)' : ''}`;
+      out.push({ id: `login-${role}`, name, text: `${name} login expired`, to: '/settings/brokers', login: info.broker, action: 'Log in' });
     }
   }
   return out;

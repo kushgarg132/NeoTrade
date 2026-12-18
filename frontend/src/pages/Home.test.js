@@ -89,7 +89,8 @@ test('alerts live in the shell status strip on every page, not on Home: tap, sof
   assert.match(layout, /\.catch\(\(\) => \{\}\)/); // a failed read keeps the last strip
   assert.match(strip, /role="alert"/);
   assert.match(strip, /openBrokerLogin/);
-  assert.match(strip, /a\.danger \? '--loss' : '--warn'/); // only the kill switch is red
+  assert.match(strip, /danger \? '--loss' : '--warn'/); // only the kill switch is red
+  assert.match(strip, /logins\.length > 1 \? 'Broker logins expired'/); // expired logins share one strip
 });
 
 test('Home AI row: Stop sits beside the link, never inside it', () => {
