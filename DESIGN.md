@@ -84,6 +84,9 @@ Radius: 12 controls, 20 cards, 28 hero, 999 pills. 1 px `--border`; no box shado
 - Expand-on-tap rows (`HoldingActions`): every row carries a `ChevronDown`, one row open at a time, the detail
   `.fade-in` under it; signals lead with an 8 px tone dot (loss = exit/worse/bad news, gain = add/target,
   warn = trim/review).
+- Holding row (`money/HoldingsTab`): today's and total P&L always both on show, rupees over percent, never behind a
+  toggle or a three-dot menu. Stacked below `xl`, a table from `xl`. The name opens the stock; the rest of the row
+  expands to the cost, why, and Buy more / Sell (`--loss` text) / Open stock.
 - Pick row (`PickList`): two lines, like Market's and AI's lists. Line one: logo, symbol, `GradeTile small`, expected
   move right in gain/loss with a sign. Line two: a 6 px dot and the status word in `--gain` / `--warn` / `--loss` /
   `--text-muted` (no pill), the setup, then chance up and days left right. Chevron right; the row opens the idea.

@@ -9,23 +9,39 @@ export const dayFraction = (h) => (fin(h.last_price) && fin(h.close_price) && h.
 /** Today's move in rupees for the shares held; null without a price pair and a quantity. */
 export const dayRupees = (h) => (fin(h.last_price) && fin(h.close_price) && fin(h.quantity) ? (h.last_price - h.close_price) * h.quantity : null);
 
+/** Today over all holdings: { change ₹, pct (fraction of what they were worth at the last close), up, down }.
+ *  Rows with no price pair are left out of both sides; change and pct are null when none has one. Matches /mine/overview. */
+export const dayTotals = (rows) => {
+  const known = rows.filter((h) => fin(h.value) && dayRupees(h) != null);
+  if (!known.length) return { change: null, pct: null, up: 0, down: 0 };
+  const change = known.reduce((s, h) => s + dayRupees(h), 0);
+  const base = known.reduce((s, h) => s + h.value, 0) - change;
+  return { change, pct: base > 0 ? change / base : null, up: known.filter((h) => dayRupees(h) > 0).length, down: known.filter((h) => dayRupees(h) < 0).length };
+};
+
 const KEYS = {
   day: (h) => h.day_pct ?? dayFraction(h),
   value: (h) => h.value,
   weight: (h) => h.weight_pct,
   pnl: (h) => h.pnl_pct,
+  qty: (h) => h.quantity,
+  ltp: (h) => h.last_price,
 };
 
-/** By `day` | `value` | `weight` | `pnl`, biggest first or (`asc`) smallest first; rows missing the figure sink to the bottom either way. */
+/** By `name` (what the row shows), or `day` | `value` | `weight` | `pnl` | `qty` | `ltp`, biggest first or (`asc`) smallest first; rows missing the figure sink to the bottom either way. */
 export const sortHoldings = (rows, key = 'value', dir = 'desc') => {
+  if (key === 'name') {
+    const label = (h) => (h.kind === 'MF' && h.name) || h.symbol || '';
+    return [...rows].sort((a, b) => (dir === 'asc' ? 1 : -1) * label(a).localeCompare(label(b)));
+  }
   const get = KEYS[key] || KEYS.value;
   const sign = dir === 'asc' ? -1 : 1;
   const v = (h) => (fin(get(h)) ? sign * get(h) : -Infinity);
   return [...rows].sort((a, b) => v(b) - v(a));
 };
 
-/** A tap on a sort header: another column starts biggest first, the same column reverses. */
-export const nextSort = (sort, key) => (sort.key === key ? { key, dir: sort.dir === 'desc' ? 'asc' : 'desc' } : { key, dir: 'desc' });
+/** A tap on a sort header: another column starts biggest first (names A to Z), the same column reverses. */
+export const nextSort = (sort, key) => (sort.key === key ? { key, dir: sort.dir === 'desc' ? 'asc' : 'desc' } : { key, dir: key === 'name' ? 'asc' : 'desc' });
 
 /** The `n` holdings that moved most today in rupees, as {...holding, day_pct, day_rupees}. Funds and unpriced rows are skipped. */
 export const topMovers = (rows, n = 3) =>

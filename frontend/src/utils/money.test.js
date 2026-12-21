@@ -70,3 +70,24 @@ test('mixFrom keeps the stored mix until the live holdings arrive, or when they 
   assert.equal(mixFrom(stored, { concentration: { top_symbol: null, top_pct: null }, holdings: [] }), stored);
   assert.equal(mixFrom(undefined, null), undefined);
 });
+
+import { dayTotals } from './money.js';
+
+test('dayTotals: percent of the last close value, unpriced rows left out', () => {
+  const t = dayTotals([
+    { value: 1100, quantity: 10, last_price: 110, close_price: 100 },
+    { value: 900, quantity: 10, last_price: 90, close_price: 100 },
+    { value: 1050, quantity: 10, last_price: 105, close_price: 100 },
+    { value: 5000 }, // a fund with no day price must not dilute the percent
+  ]);
+  assert.equal(t.change, 50);
+  assert.ok(Math.abs(t.pct - 50 / 3000) < 1e-9);
+  assert.deepEqual([t.up, t.down], [2, 1]);
+  assert.deepEqual(dayTotals([{ value: 5000 }]), { change: null, pct: null, up: 0, down: 0 });
+});
+
+test('names sort A to Z on the first tap, a fund by the name it shows', () => {
+  assert.deepEqual(nextSort({ key: 'value', dir: 'desc' }, 'name'), { key: 'name', dir: 'asc' });
+  const r = [{ symbol: 'TCS' }, { symbol: 'INF1', kind: 'MF', name: 'Parag Parikh' }, { symbol: 'BEL' }];
+  assert.deepEqual(sortHoldings(r, 'name', 'asc').map((x) => x.symbol), ['BEL', 'INF1', 'TCS']);
+});

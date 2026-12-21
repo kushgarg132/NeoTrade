@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, ArrowDown, ArrowUp, MoreHorizontal, Pause, Plus } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, ChevronRight, Pause, Plus } from 'lucide-react';
 import Card from '../ui/Card';
 import Button from '../ui/Button';
 import Empty from '../ui/Empty';
@@ -8,8 +8,9 @@ import ErrorLine from '../ui/ErrorLine';
 import Skeleton from '../ui/Skeleton';
 import ListRow from '../ui/ListRow';
 import Sheet from '../ui/Sheet';
-import DeltaChip from '../ui/DeltaChip';
-import { inr } from '../ui/format';
+import Stat from '../ui/Stat';
+import { inr, inrPaise, pct, tone } from '../ui/format';
+import { toneText } from '../ui/tone';
 import ImportFiles from './ImportFiles';
 import useHoldings from './useHoldings';
 import Rebalance from '../portfolio/Rebalance';
@@ -17,10 +18,11 @@ import OrderTicket from '../trading/OrderTicket';
 import useSymbolNews from '../../hooks/useSymbolNews';
 import { ImpactChips } from '../common/NewsImpacts';
 import api, { endpoints } from '../../utils/api';
-import { nextSort, sortHoldings, whyLine, dayFraction, allocation, MARKET_WHY } from '../../utils/money';
+import { nextSort, sortHoldings, whyLine, dayFraction, dayRupees, dayTotals, allocation, MARKET_WHY } from '../../utils/money';
 import { stockPath } from '../../utils/stocks';
 import { markNav } from '../../utils/navDirection';
 import { formatDateTime, formatQuantity } from '../../utils/formatters';
+import { dayLabel } from '../../utils/lab';
 import { cn } from '../../utils/cn';
 import Badge, { Experimental } from '../ui/Badge';
 import { hasNews, newsToday, tone as newsTone } from '../../utils/news';
@@ -70,79 +72,150 @@ const Chip = ({ on, onClick, children, onCls = 'bg-[var(--accent)]', offCls = 't
   </button>
 );
 
-/** The list's header: tap a figure to sort by it, tap it again to reverse. */
+// Desktop columns (from xl: beside the side rail, 1024px has no room for them); header and rows share this template,
+// so figures line up. Narrower screens stack the same figures.
+const GRID = 'xl:grid xl:grid-cols-[minmax(9rem,1.5fr)_7.5rem_6.5rem_7rem_7.5rem_6.5rem_4rem_1rem] xl:gap-x-3';
+const COLS = [['name', 'Stock'], ['qty', 'Qty · avg'], ['ltp', 'Price'], ['day', 'Today'], ['pnl', 'Total P&L'], ['value', 'Value'], ['weight', 'Weight']];
+
+const SortButton = ({ id, label, sort, onTap, className }) => {
+  const on = sort.key === id;
+  const Arrow = sort.dir === 'asc' ? ArrowUp : ArrowDown;
+  const order = id === 'name' ? (sort.dir === 'asc' ? ', A to Z' : ', Z to A') : sort.dir === 'asc' ? ', smallest first' : ', biggest first';
+  return (
+    <button type="button" aria-pressed={on} onClick={() => onTap(id)} aria-label={`Sort by ${label}${on ? order : ''}`}
+            className={cn('tap inline-flex min-h-11 items-center gap-1 text-[13px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-[8px]', on ? 'text-[var(--text)]' : 'text-[var(--text-muted)]', className)}>
+      {label}{on && <Arrow className="w-3.5 h-3.5" aria-hidden="true" />}
+    </button>
+  );
+};
+
+/** The list's header: tap a figure to sort by it, tap it again to reverse. Four figures on a phone, every column on desktop. */
 const SortHead = ({ sort, onTap }) => (
-  <div role="group" aria-label="Sort holdings by" className="grid grid-cols-4 border-b border-[var(--border)]">
-    {SORTS.map(([id, label]) => {
-      const on = sort.key === id;
-      const Arrow = sort.dir === 'asc' ? ArrowUp : ArrowDown;
-      return (
-        <button key={id} type="button" aria-pressed={on} onClick={() => onTap(id)}
-                aria-label={`Sort by ${label}${on ? (sort.dir === 'asc' ? ', smallest first' : ', biggest first') : ''}`}
-                className={cn('tap inline-flex min-h-11 items-center justify-center gap-1 text-[13px] font-medium', on ? 'text-[var(--text)]' : 'text-[var(--text-muted)]')}>
-          {label}{on && <Arrow className="w-3.5 h-3.5" aria-hidden="true" />}
-        </button>
-      );
-    })}
+  <div role="group" aria-label="Sort holdings by" className="border-b border-[var(--border)]">
+    <div className="grid grid-cols-4 xl:hidden">
+      {SORTS.map(([id, label]) => <SortButton key={id} id={id} label={label} sort={sort} onTap={onTap} className="justify-center" />)}
+    </div>
+    <div className={cn('hidden', GRID)}>
+      {COLS.map(([id, label]) => <SortButton key={id} id={id} label={label} sort={sort} onTap={onTap} className={id === 'name' ? 'justify-start' : 'justify-end'} />)}
+    </div>
   </div>
 );
 
-/** One holding: the whole row opens the stock (title symbol; weight, quantity and average under it; value and the
- *  rupee/percent gain at the right); its verdict, why and news analysis sit under that. The trailing "⋯" opens
- *  Sell / Buy more. A fund has no stock page and no ticket, so its row is static. */
-const Row = ({ h, news, index, onActions }) => {
-  const why = whyLine({ ...h, news });
-  const mf = h.kind === 'MF';
-  const qty = <span className="private">{formatQuantity(h.quantity)}</span>;
-  const sub = (
-    <>
-      {h.weight_pct != null && <><span className="private">{h.weight_pct.toFixed(1)}%</span> · </>}
-      {qty}{h.avg_price != null && <> @ <span className="private">{inr(h.avg_price)}</span></>}
-    </>
-  );
-  const hasWhy = why !== MARKET_WHY;
-  const extra = (h.verdict || hasWhy || news?.headline) && (
-    <>
-      {(h.verdict || hasWhy) && (
-        <div className="text-[12px] text-[var(--text-muted)] min-w-0">
-          {h.verdict && <span className="mr-2 inline-block align-middle"><VerdictPill v={h.verdict} /></span>}
-          {hasWhy && <span className="line-clamp-2 [overflow-wrap:anywhere]">{why}</span>}
-        </div>
-      )}
-      {news?.headline && <ImpactChips impacts={news.impacts} className="mt-1" />}
-    </>
-  );
-  const right = (
-    <span className="flex flex-col items-end gap-1">
-      <span>{h.value != null ? inr(h.value) : '—'}</span>
+/** A gain or loss with its arrow: rupees (masked by hide-amounts), then percent. Unknown is a dash, never a zero. */
+const Move = ({ value, frac }) => {
+  if (typeof value !== 'number') return <span className="text-[var(--text-muted)]">—</span>;
+  const t = tone(value);
+  return (
+    <span className={cn('tabular-nums font-semibold', 'inline-flex flex-col', t === 'neutral' ? 'text-[var(--text-muted)]' : toneText(t))}>
+      <span className="whitespace-nowrap">{t !== 'neutral' && <span aria-hidden="true">{t === 'gain' ? '▲' : '▼'} </span>}<span className="private">{inr(value, { sign: true })}</span></span>
+      {typeof frac === 'number' && <span className="text-[13px] font-medium">{pct(frac, { sign: true })}</span>}
     </span>
   );
-  // The chip's toggle is a button: it sits beside the row's link (ListRow aside), not inside it.
-  const chip = <DeltaChip value={h.pnl ?? undefined} pct={h.pnl_pct ?? undefined} toggle />;
-  const rise = { className: 'rise', style: { '--i': index } };
-  if (mf) return <div {...rise}><ListRow title={h.name || h.symbol} sub={sub} extra={extra} right={right} aside={chip} /></div>;
-  // Stock row, three lines: logo + symbol ... value ... ⋯ / weight, qty, avg ... gain chip / verdict and why at full width.
-  // Logo and value share line 1 with the symbol; the chip is a button, so it sits beside the sub-line link, not inside it.
-  const link = 'tap min-w-0 flex-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-[8px]';
+};
+
+/** The tab's totals, from the same rows as the list, so they move with it on every poll. */
+const Summary = ({ totals, rows }) => {
+  const day = dayTotals(rows);
+  const { invested, value, pnl, pnl_pct: pnlPct } = totals || {};
   return (
-    <div {...rise} className="rise border-b border-[var(--border)] last:border-b-0 py-2">
-      <div className="flex items-center gap-1">
-        <Link to={stockPath(h.symbol)} viewTransition onClick={() => markNav('push')} className={`${link} flex min-h-11 items-center gap-3`}>
-          <StockIcon symbol={h.symbol} className="size-8 shrink-0" />
-          <span className="min-w-[4.5rem] flex-1 text-[15px] font-medium text-[var(--text)]"><span className="inline-flex flex-wrap items-center gap-x-1.5"><span className="[overflow-wrap:anywhere]">{h.symbol}</span><NewsDot entry={news} />{newsToday(news) && <Badge kind={newsTone(news) === 'neg' ? 'alert' : 'neutral'}>News</Badge>}</span></span>
-          <span className="private figure-md shrink-0 text-[15px] tabular-nums">{right}</span>
-        </Link>
-        <button type="button" aria-label={`${h.symbol}: actions`} onClick={() => onActions(h)}
-          className="tap inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[12px] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]">
-          <MoreHorizontal className="w-5 h-5" aria-hidden="true" />
-        </button>
+    <div className="mb-4 grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4">
+      <Stat label="Today" value={<Move value={day.change} />} delta={day.pct != null ? pct(day.pct, { sign: true }) : null} tone={tone(day.change)} />
+      <Stat label="Total P&L" value={<Move value={pnl} />} delta={pnlPct != null ? pct(pnlPct / 100, { sign: true }) : null} tone={tone(pnl)} />
+      <Stat label="Invested" value={inr(invested)} />
+      <Stat label="Value now" value={inr(value)} delta={day.up + day.down > 0 ? <span className="text-[var(--text-muted)]">{day.up} up · {day.down} down today</span> : null} />
+    </div>
+  );
+};
+
+const ring = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]';
+
+/** What a tap opens under a row: the cost behind the figures, why, the news, then the trade buttons (stocks and ETFs only). */
+const Detail = ({ h, news, onTrade }) => {
+  const why = whyLine({ ...h, news });
+  const mf = h.kind === 'MF';
+  // The journal may date only some of the shares: then the date is a floor, not when the holding began.
+  const dated = h.first_bought && `${h.covered_quantity >= h.quantity ? 'Held since' : 'Held since at least'} ${dayLabel(h.first_bought.slice(0, 10))}`;
+  const facts = [
+    h.invested != null && <>Invested <span className="private text-[var(--text)]">{inr(h.invested)}</span></>,
+    h.close_price != null && <>Previous close <span className="text-[var(--text)]">{inrPaise(h.close_price)}</span></>,
+    h.sector, dated,
+  ].filter(Boolean);
+  return (
+    <div className="expand-in space-y-3 pt-1 pb-4 pl-11">
+      <p className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] tabular-nums text-[var(--text-muted)]">{facts.map((f, i) => <span key={i}>{f}</span>)}</p>
+      {why !== MARKET_WHY && <p className="text-[14px] leading-snug text-[var(--text)] [overflow-wrap:anywhere]">{why}</p>}
+      {news?.headline && <ImpactChips impacts={news.impacts} />}
+      {!mf && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" onClick={() => onTrade(h, 'BUY')}>Buy more</Button>
+          <Button variant="secondary" className="text-[var(--loss)]!" onClick={() => onTrade(h, 'SELL')}>Sell</Button>
+          <Link to={stockPath(h.symbol)} viewTransition onClick={() => markNav('push')} className={`tap inline-flex min-h-11 items-center gap-1 rounded-[12px] px-3 text-[15px] font-semibold text-[var(--accent)] ${ring}`}>
+            Open stock<ChevronRight className="w-4 h-4" aria-hidden="true" />
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+};
+
+/** One holding, today's and total P&L always both on show. The logo and name open the stock; a tap anywhere else opens
+ *  `Detail` under the row. The row-wide toggle sits under the content (pointer-events off), so the name link stays tappable. */
+const Row = ({ h, news, index, open, onToggle, onTrade }) => {
+  const mf = h.kind === 'MF';
+  const name = mf ? h.name || h.symbol : h.symbol;
+  const title = <span className="text-[15px] font-semibold text-[var(--text)] [overflow-wrap:anywhere]">{name}</span>;
+  const day = <Move value={dayRupees(h)} frac={dayFraction(h)} />;
+  const total = <Move value={h.pnl} frac={h.pnl_pct != null ? h.pnl_pct / 100 : null} />;
+  const chevron = <ChevronDown className={`chev w-4 h-4 shrink-0 text-[var(--text-muted)] ${open ? 'open' : ''}`} aria-hidden="true" />;
+  const value = <span className="private figure-md text-[15px] text-[var(--text)]">{h.value != null ? inr(h.value) : '—'}</span>;
+  const weight = h.weight_pct != null ? <span className="private">{h.weight_pct.toFixed(1)}%</span> : '—';
+  const qty = <span className="private">{formatQuantity(h.quantity)}</span>;
+  const avg = h.avg_price != null && inrPaise(h.avg_price);
+  const price = h.last_price != null ? inrPaise(h.last_price) : '—';
+  return (
+    <div className="rise border-b border-[var(--border)] last:border-b-0" style={{ '--i': index }}>
+      <div className="relative">
+        <button type="button" aria-expanded={open} aria-label={`${name}: ${open ? 'hide' : 'show'} details${mf ? '' : ' and trade'}`} onClick={onToggle}
+          className={`absolute inset-0 rounded-[12px] hover:bg-[var(--surface-2)] ${ring}`} />
+        <div className={cn('pointer-events-none relative py-3 text-[13px] tabular-nums text-[var(--text-muted)] xl:items-center', GRID)}>
+          <div className="flex items-center gap-3">
+            {mf ? <span className="min-w-0 flex-1 pl-11">{title}</span> : (
+              <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5">
+                <Link to={stockPath(h.symbol)} viewTransition onClick={() => markNav('push')} className={`pointer-events-auto -my-1.5 inline-flex min-h-11 min-w-0 items-center gap-3 rounded-[8px] underline-offset-4 hover:underline ${ring}`}>
+                  <StockIcon symbol={h.symbol} className="size-8" />{title}
+                </Link>
+                <NewsDot entry={news} />{newsToday(news) && <Badge kind={newsTone(news) === 'neg' ? 'alert' : 'neutral'}>News</Badge>}
+                {h.verdict && <span className="hidden xl:inline"><VerdictPill v={h.verdict} /></span>}
+              </span>
+            )}
+            <span className="shrink-0 xl:hidden">{value}</span>
+            <span className="xl:hidden">{chevron}</span>
+          </div>
+
+          {/* Phone: the figures stacked under the name. */}
+          <div className="space-y-2 pl-11 xl:hidden">
+            <div className="flex flex-wrap justify-between gap-x-3">
+              <span>{qty}{h.avg_price != null && <> @ {inr(h.avg_price)}</>} · now {price}</span>
+              <span>{weight}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-x-3 text-[14px]">
+              <div><div className="text-[12px]">Today</div>{day}</div>
+              <div><div className="text-[12px]">Total</div>{total}</div>
+            </div>
+            {h.verdict && <VerdictPill v={h.verdict} />}
+          </div>
+
+          {/* Desktop: one figure per column. */}
+          <div className="hidden text-right xl:block"><div className="text-[14px] text-[var(--text)]">{qty}</div>{avg && <div>{avg}</div>}</div>
+          <div className="hidden text-right text-[14px] text-[var(--text)] xl:block">{price}</div>
+          <div className="hidden text-right text-[14px] xl:block">{day}</div>
+          <div className="hidden text-right text-[14px] xl:block">{total}</div>
+          <div className="hidden text-right xl:block">{value}</div>
+          <div className="hidden text-right text-[14px] xl:block">{weight}</div>
+          <span className="hidden xl:block">{chevron}</span>
+        </div>
       </div>
-      <div className="flex items-center gap-1 pl-11">
-        <Link to={stockPath(h.symbol)} viewTransition onClick={() => markNav('push')} className={`${link} text-[13px] text-[var(--text-muted)] [overflow-wrap:anywhere]`}>{sub}</Link>
-        <span className="shrink-0">{chip}</span>
-        <span className="w-11 shrink-0" aria-hidden="true" />
-      </div>
-      {extra && <div className="pl-11 pr-1 mt-1">{extra}</div>}
+      {open && <Detail h={h} news={news} onTrade={onTrade} />}
     </div>
   );
 };
@@ -174,7 +247,7 @@ const HoldingsTab = () => {
   const { snapshot, loading, error, reload } = useHoldings({ poll: true });
   const [sort, setSort] = useState({ key: 'value', dir: 'desc' });
   const [ticket, setTicket] = useState(null);
-  const [actionsFor, setActionsFor] = useState(null); // the holding whose actions sheet is open
+  const [openRow, setOpenRow] = useState(null); // the one holding showing its detail
   const [importing, setImporting] = useState(false);
   const [reading, setReading] = useState(null);
   const [needsOnly, setNeedsOnly] = useState(false);
@@ -205,7 +278,7 @@ const HoldingsTab = () => {
   const closePlan = () => setParams((p) => { const n = new URLSearchParams(p); n.delete('plan'); return n; }, { replace: true });
   const openPlan = () => setParams((p) => { const n = new URLSearchParams(p); n.set('plan', '1'); return n; }, { replace: true });
   const clearFilter = () => { setNeedsOnly(false); setNewsOnly(false); setVerdict(null); };
-  const trade = (side) => { const h = actionsFor; setActionsFor(null); setTicket({ symbol: h.symbol, side, lastPrice: h.last_price ?? undefined }); };
+  const trade = (h, side) => { setTicket({ symbol: h.symbol, side, lastPrice: h.last_price ?? undefined }); };
   const asOf = snapshot?.holdings_as_of || snapshot?.stale_since;
 
   return (
@@ -236,6 +309,7 @@ const HoldingsTab = () => {
               <span>{asOf ? `Holdings as of ${formatDateTime(asOf)}. Broker logged out: priced from market quotes.` : `${all.length} holdings · ${formatDateTime(snapshot.at)}`}</span>
               {Object.keys(counts).length > 0 && <span className="inline-flex items-center gap-1.5">Verdicts: <Experimental /></span>}
             </p>
+            <Summary totals={snapshot.totals} rows={all} />
             <Allocation rows={all} />
             <div className="mb-2">
               <div className="-mr-4 flex min-w-0 flex-1 gap-2 overflow-x-auto pr-4" role="group" aria-label="Show">
@@ -258,7 +332,10 @@ const HoldingsTab = () => {
                 <SortHead sort={sort} onTap={(key) => setSort((cur) => nextSort(cur, key))} />
                 {/* re-keyed on sort and filter so the list fades in (no tracking) */}
                 <div key={`${sort.key}${sort.dir}${needsOnly}${newsOnly}${verdict}`} className="panel-in">
-                  {rows.map((h, i) => <Row key={h.isin || h.symbol} h={h} news={news?.[h.symbol]} index={i} onActions={setActionsFor} />)}
+                  {rows.map((h, i) => {
+                    const k = h.isin || h.symbol;
+                    return <Row key={k} h={h} news={news?.[h.symbol]} index={i} open={openRow === k} onToggle={() => setOpenRow((o) => (o === k ? null : k))} onTrade={trade} />;
+                  })}
                 </div>
               </div>
             )}
@@ -277,15 +354,6 @@ const HoldingsTab = () => {
         {snapshot && <Rebalance snapshot={snapshot} onTrade={(t) => { closePlan(); setTicket(t); }} />}
       </Sheet>
 
-      <Sheet open={!!actionsFor} onClose={() => setActionsFor(null)} title={actionsFor?.symbol || ''}>
-        {actionsFor && (
-          <div>
-            <ListRow title="Sell" onClick={() => trade('SELL')} />
-            <ListRow title="Buy more" onClick={() => trade('BUY')} />
-            <ListRow to={stockPath(actionsFor.symbol)} title="Your thesis" sub="On the stock's page" />
-          </div>
-        )}
-      </Sheet>
       {ticket && <OrderTicket {...ticket} onClose={() => setTicket(null)} />}
     </div>
   );

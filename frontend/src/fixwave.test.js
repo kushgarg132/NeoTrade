@@ -22,11 +22,9 @@ test('DeltaChip toggle sits beside the row link and keeps its figure audible', (
   assert.doesNotMatch(chip, /aria-label/);
   assert.match(chip, /aria-pressed/);
   assert.match(rd('./components/ui/ListRow.jsx'), /aside/);
-  for (const f of ['./components/ai/HoldingRow.jsx', './components/money/HoldingsTab.jsx']) {
-    const s = rd(f);
-    assert.match(s, /aside=/);
-    assert.doesNotMatch(s, /preventDefault/);
-  }
+  const s = rd('./components/ai/HoldingRow.jsx');
+  assert.match(s, /aside=/);
+  assert.doesNotMatch(s, /preventDefault/);
 });
 
 test('ValueChart clamps the shared nt_range pref to /mine/history ranges', () => {

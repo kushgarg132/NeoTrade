@@ -37,7 +37,10 @@ test('headline carries total P&L, private', () => {
 
 test('holdings rows: value, quantity at price, weight, private P&L and today, then verdict and why; an allocation strip', () => {
   assert.match(holdings, /h\.last_price/);
-  assert.match(holdings, /<DeltaChip value=\{h\.pnl[^>]*toggle/); // private via the chip
+  assert.match(holdings, /<Move value=\{dayRupees\(h\)\} frac=\{dayFraction\(h\)\}/); // today and total both on the row
+  assert.match(holdings, /<Move value=\{h\.pnl\}/);
+  assert.match(holdings, /className="private">\{inr\(value, \{ sign: true \}\)\}/);
+  assert.doesNotMatch(holdings, /MoreHorizontal/);
   assert.match(holdings, /MARKET_WHY/);
   assert.doesNotMatch(holdings, /min-h-16/);
   assert.doesNotMatch(holdings, /border-l-\[3px\]/); // no coloured side stripes
