@@ -69,6 +69,10 @@ class Settings(BaseSettings):
     # Guardrail alerts (backend/guardrails/telegram.py). One bot for the whole
     # deployment, created with @BotFather; unset means in-app alerts only.
     TELEGRAM_BOT_TOKEN: Optional[str] = None
+    # System warnings (backend/system/data_quality.py::_send_admins) go to this separate bot and
+    # chat, written by the host's scripts/vm_alert.py setup; unset = the admins' trading bot.
+    VM_ALERT_BOT_TOKEN: Optional[str] = None
+    VM_ALERT_CHAT_ID: Optional[str] = None
     # Public frontend URL; alert buttons that open the app need it (unset: no URL buttons).
     APP_URL: Optional[str] = None
 

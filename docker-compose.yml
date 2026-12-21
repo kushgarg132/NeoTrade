@@ -22,6 +22,9 @@ services:
     depends_on:
       - ingest
       - jobs
+    env_file: &vm-alerts  # VM_ALERT_BOT_TOKEN, VM_ALERT_CHAT_ID; absent = system warnings use the admins' bot
+      - path: /home/ubuntu/secrets/vm-alerts.env
+        required: false
     environment: &backend-env
       MONGODB_URL: ${MONGODB_URL}
       LOCAL_MONGODB_URL: ${LOCAL_MONGODB_URL:-}
@@ -70,6 +73,7 @@ services:
     container_name: neotrade-ingest
     restart: unless-stopped
     command: ["python", "-m", "backend.datalayer.worker"]
+    env_file: *vm-alerts
     environment: *backend-env
     networks:
       - default
@@ -93,6 +97,7 @@ services:
     container_name: neotrade-jobs
     restart: unless-stopped
     command: ["python", "-m", "backend.jobs"]
+    env_file: *vm-alerts
     environment: *backend-env
     networks:
       - default

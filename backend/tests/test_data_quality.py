@@ -44,11 +44,6 @@ class _Redis:
 
 
 @pytest.fixture(autouse=True)
-def _plenty_of_disk(monkeypatch):
-    monkeypatch.setattr(data_quality.shutil, "disk_usage", lambda path: type("Usage", (), {"free": 50 * 1024 ** 3})())
-
-
-@pytest.fixture(autouse=True)
 def _lab_on(monkeypatch):
     from backend.app_settings import AppSettingsStore
 
@@ -261,20 +256,27 @@ async def test_recovery_title_has_no_check_mark(monkeypatch):
     assert calls == ["NeoTrade recovered"]
 
 
-async def test_low_disk_is_named_before_it_stops_mongo(monkeypatch):
-    usage = type("Usage", (), {"free": 3 * 1024 ** 3})()
-    monkeypatch.setattr(data_quality.shutil, "disk_usage", lambda path: usage)
-    assert data_quality._disk() == ["VM disk has 3.0 GB free: run scripts/host-nightly.sh or free space before a build"]
-    usage.free = 5 * 1024 ** 3
-    assert data_quality._disk() == []
+@pytest.mark.parametrize("delivered", [True, False])
+async def test_system_warnings_go_to_the_vm_bot_and_fall_back_when_it_fails(monkeypatch, delivered):
+    from backend.configs.settings import settings
+    db = AsyncMongoMockClient()["test_db"]
+    await db["users"].insert_one({"id": "a1", "role": "admin"})
+    monkeypatch.setattr(settings, "VM_ALERT_BOT_TOKEN", "1:vm")
+    monkeypatch.setattr(settings, "VM_ALERT_CHAT_ID", "42")
+    vm, trading = [], []
 
+    async def send(chat_id, text, token=None, reply_markup=None):
+        vm.append((chat_id, text, token))
+        return delivered
 
-async def test_an_unreadable_disk_reading_is_not_a_failure(monkeypatch):
-    def broken(path):
-        raise OSError("no")
-
-    monkeypatch.setattr(data_quality.shutil, "disk_usage", broken)
-    assert data_quality._disk() == []
+    async def alert(db_, user_id, *a, **kw):
+        trading.append(user_id)
+        return True
+    monkeypatch.setattr("backend.guardrails.telegram.send", send)
+    monkeypatch.setattr("backend.alerts.alert", alert)
+    await data_quality._send_admins(db, "✅ NeoTrade recovered\n• Quotes loop failing")
+    assert vm == [(42, "✅ NeoTrade recovered\n• Quotes loop failing", "1:vm")]
+    assert trading == ([] if delivered else ["a1"])
 
 
 async def test_closes_that_differ_from_nse_are_a_failure():
